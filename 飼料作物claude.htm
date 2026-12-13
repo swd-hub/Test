@@ -63,6 +63,20 @@ svg{max-width:100%;height:auto}
 .dim .x{padding-bottom:7px;color:var(--mu);font-weight:700}
 @media(max-width:900px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.g3,.g2{grid-template-columns:1fr;max-width:none}}
+
+/* 元の式との対応表示 */
+.p1,.p2,.p3{padding:1px 8px;border-radius:8px;font-weight:700;white-space:nowrap}
+.p1{background:rgba(230,126,34,.25)}.p2{background:rgba(142,68,173,.22)}.p3{background:rgba(22,160,133,.25)}
+.bdg{display:inline-block;margin-left:8px;padding:0 10px;border-radius:999px;font-size:14px;font-weight:700;vertical-align:middle;background:rgba(127,127,127,.18)}
+.bdg.p1{background:rgba(230,126,34,.25)}
+.bdg.p23{background:linear-gradient(90deg,rgba(142,68,173,.25),rgba(22,160,133,.28))}
+.bdg.pall{background:linear-gradient(90deg,rgba(230,126,34,.28),rgba(142,68,173,.25),rgba(22,160,133,.28))}
+.fm{grid-column:1/-1;margin:0 0 6px;padding:10px 12px;border-left:5px solid var(--b);border-radius:12px;background:var(--th)}
+.fm .row{margin:4px 0;line-height:2.1}
+.fm table{margin-top:8px}.fm td,.fm th{text-align:left}
+.locate{margin:4px 0;line-height:2.1}
+.locate span.off{opacity:.35}
+.why2{margin-top:4px}
 </style></head><body>
 <h1>飼料作物生産性向上助成 収量確認方式（簡易方式・計測方式）対比シミュレーター</h1>
 <div class="note">出典：農林水産省「生産性・付加価値向上直接支払交付金（向上支払）について」2026年12月 未定稿, P11-12（飼料作物生産性向上助成）。数値は今後変更の可能性あり。</div>
@@ -247,7 +261,7 @@ function consts(v){
 
 function cross(v){
  const s=v.s;
- let h='<table><tr><th rowspan="2">支援単価区分</th><th rowspan="2">単価(円/10a)</th><th colspan="3">簡易方式</th><th colspan="3">計測方式</th><th rowspan="2">必要総ロール差<br>(簡易−計測)</th></tr><tr><th>目標10aロール数（原物単収）</th><th>必要総ロール数</th><th>支援総額</th><th>目標10aロール数（原物単収）</th><th>必要総ロール数</th><th>支援総額</th></tr>';
+ let h='<table><tr><th rowspan="2">支援単価区分</th><th rowspan="2">単価(円/10a)</th><th colspan="3">簡易方式</th><th colspan="3">計測方式</th><th rowspan="2">必要総ロール差<br>(簡易−計測)</th></tr><tr><th>目標10aロール個数（原物単収）</th><th>必要総ロール数</th><th>支援総額</th><th>目標10aロール個数（原物単収）</th><th>必要総ロール数</th><th>支援総額</th></tr>';
  for(let t=0;t<4;t++){
   const T=t?s*RATIO[t]:s*0.5;
   const u=unit(v.crop,t);
@@ -413,39 +427,54 @@ function ico(title){
  return `<svg class="pn" viewBox="0 0 360 240"><rect x="1" y="1" width="358" height="238" rx="4" fill="#fffdf0" stroke="#333" stroke-width="2"/>${m[1]}<g transform="translate(0 55)"><rect x="124" y="10" width="186" height="${bh}" rx="10" fill="#fff" stroke="#333"/><path d="M309 42l14 12l-14 2z" fill="#fff" stroke="#333"/><rect x="305" y="41" width="5" height="14" fill="#fff"/>${L.map((l,i)=>`<text x="134" y="${29+i*17}" font-size="11.5" fill="#222">${l}</text>`).join('')}${farmer(idx)}</g></svg>`;
 }
 
-function step(ttl,why,form,num){
- return `<div class="step"><div class="ttl">${ttl}</div>${ico(ttl)}<div class="why">${why}</div><code>式：${form}\n値：${num}</code></div>`;
+function step(ttl,why,form,num,bdg=''){
+ return `<div class="step"><div class="ttl">${ttl}${bdg}</div>${ico(ttl)}<div class="why">${why}</div><code>式：${form}\n値：${num}</code></div>`;
 }
 
 function expl(v){
  const n=(x,d=2)=>f(x,d);
- const c10=(r10)=>step('10aロール個数（面積の換算）','総ロール数を面積で割ると、10a（=10アール）あたりに換算したロール数になります。ほ場面積が違っても同じ物差しで比べられるようにするためです。','10aロール数 = 総ロール数 ÷ 総作付面積(a) × 10',`${n(v.N,0)} ÷ ${n(v.A,1)} × 10 = ${n(r10)} 個/10a`);
+ const c10=(r10)=>step('10aロール個数（面積の換算）','総ロール数を面積で割ると、10a（=10アール）あたりに換算したロール数になります。ほ場面積が違っても同じ物差しで比べられるようにするためです。','10aロール個数 = 総ロール数 ÷ 総作付面積(a) × 10',`${n(v.N,0)} ÷ ${n(v.A,1)} × 10 = ${n(r10)} 個/10a`);
  // 絵は1つ、式と値だけ方式ごとに並べる共通ステップ
- const shared=(ttl,why,form,numS,numM)=>`<div class="step" style="grid-column:1/-1">`+
-  `<div class="ttl">${ttl}</div><div style="display:flex;justify-content:center">${ico(ttl)}</div><div class="why">${why}</div>`+
+ const shared=(ttl,why,form,numS,numM,bdg='')=>`<div class="step" style="grid-column:1/-1">`+
+  `<div class="ttl">${ttl}${bdg}</div><div style="display:flex;justify-content:center">${ico(ttl)}</div><div class="why">${why}</div>`+
   `<div class="two"><div><b>簡易方式</b><code>式：${form}\n値：${numS}</code></div><div><b>計測方式</b><code>式：${form}\n値：${numM}</code></div></div></div>`;
 
  const left='<div><b>簡易方式</b>'+
-  step('ロール容積（円柱の体積）','ロールは円柱なので、直径と高さから1個の容積を求めます。計量不要で、申告寸法だけで収量を推計するための出発点です。','容積 = (直径÷2)² × π × 高さ(幅)',`(${n(v.d/2,3)})² × π × ${n(v.h)} = ${n(v.vol,3)} m³/個`)+
-  step('1ロール乾物重量（乾物ベース）','国が定めた乾物密度を掛けると、水分を除いた飼料成分量（乾物重量）に換算できます。助成の基準は乾物ベースなので必須の工程です。','1ロール乾物重量 = 乾物密度 × 容積',`${n(v.den,0)} × ${n(v.vol,3)} = ${n(v.dmS)} kg/ロール`)+
+  step('ロール容積（円柱の体積）','ロールは円柱なので、直径と高さから1個の容積を求めます。計量不要で、申告寸法だけで収量を推計するための出発点です。','容積 = (直径÷2)² × π × 高さ(幅)',`(${n(v.d/2,3)})² × π × ${n(v.h)} = ${n(v.vol,3)} m³/個`,'<span class="bdg p1">元の式①の材料</span>')+
+  step('1ロール乾物重量（乾物ベース）','国が定めた乾物密度を掛けると、水分を除いた飼料成分量（乾物重量）に換算できます。助成の基準は乾物ベースなので必須の工程です。','1ロール乾物重量 = 乾物密度 × 容積',`${n(v.den,0)} × ${n(v.vol,3)} = ${n(v.dmS)} kg/ロール`,'<span class="bdg p1">元の式①</span>')+
   '</div>';
 
  const right='<div><b>計測方式</b>'+
-  step('原物単収（10aあたりの実重量）','10aあたりロール数に平均原物重量を掛けると、実際に刈り取った重さ（原物単収）が分かります。','原物単収 = 平均原物重量 × 10aロール数',`${n(v.raw,0)} × ${n(v.r10)} = ${n(v.rawM,0)} kg/10a`)+
-  step('1ロール乾物重量（水分除去）','実際に計った原物重量から水分を除くと、1ロールあたりの乾物重量になります。','1ロール乾物重量 = 平均原物重量 × (100% − 水分率)',`${n(v.raw,0)} × (1 − ${n(v.w,2)}) = ${n(v.dmM)} kg/ロール`)+
+  step('原物単収（10aあたりの実重量）','10aあたりロール数に平均原物重量を掛けると、実際に刈り取った重さ（原物単収）が分かります。','原物単収 = 平均原物重量 × 10aロール個数',`${n(v.raw,0)} × ${n(v.r10)} = ${n(v.rawM,0)} kg/10a`,'<span class="bdg">参考（元の式にはない）</span>')+
+  step('1ロール乾物重量（水分除去）','実際に計った原物重量から水分を除くと、1ロールあたりの乾物重量になります。','1ロール乾物重量 = 平均原物重量 × (100% − 水分率)',`${n(v.raw,0)} × (1 − ${n(v.w,2)}) = ${n(v.dmM)} kg/ロール`,'<span class="bdg p1">元の式①</span>')+
   '</div>';
 
  const common=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから先は両方式で同じ流れです（絵は共通。式は同じで、値だけ方式ごとに違います）</b></div>`+
-  shared('乾物単収（10aあたり）','1ロールの乾物重量にロール数を掛け、基準単収と同じ単位（kg/10a）の乾物単収にします。','乾物単収 = 1ロール乾物重量 × 10aロール数',
-   `${n(v.dmS)} × ${n(v.r10)} = ${n(v.yS,0)} kg/10a`,`${n(v.dmM)} × ${n(v.r10)} = ${n(v.yM,0)} kg/10a`)+
+  shared('乾物単収（10aあたり）','1ロールの乾物重量にロール数を掛け、基準単収と同じ単位（kg/10a）の乾物単収にします。','乾物単収 = 1ロール乾物重量 × 10aロール個数',
+   `${n(v.dmS)} × ${n(v.r10)} = ${n(v.yS,0)} kg/10a\n（元の式どおり一度に計算：${n(v.dmS)} × ${n(v.N,0)} ÷ ${n(v.A*100,0)}m² = ${n(v.yS/1000,3)} kg/m² = ${n(v.yS,0)} kg/10a）`,`${n(v.dmM)} × ${n(v.r10)} = ${n(v.yM,0)} kg/10a\n（元の式どおり一度に計算：${n(v.dmM)} × ${n(v.N,0)} ÷ ${n(v.A*100,0)}m² = ${n(v.yM/1000,3)} kg/m² = ${n(v.yM,0)} kg/10a）`,'<span class="bdg pall">元の式 ①×(②÷③) の完成</span>')+
   shared('基準単収に対する割合','助成は、乾物単収が基準単収の何割にあたるかで単価が決まります。区分の境目は基準単収の 1/2（50%）・2/3（約67%）・3/2（150%）です。割合が分かれば、階段のどの区分にいるか分かります。','割合 = 乾物単収 ÷ 基準単収（×100で%表示）',
-   `${n(v.yS,0)} ÷ ${n(v.s,0)} = ${n(v.yS/v.s,3)} → ${n(v.yS/v.s*100,1)}%`,`${n(v.yM,0)} ÷ ${n(v.s,0)} = ${n(v.yM/v.s,3)} → ${n(v.yM/v.s*100,1)}%`)+
+   `${n(v.yS,0)} ÷ ${n(v.s,0)} = ${n(v.yS/v.s,3)} → ${n(v.yS/v.s*100,1)}%`,`${n(v.yM,0)} ÷ ${n(v.s,0)} = ${n(v.yM/v.s,3)} → ${n(v.yM/v.s*100,1)}%`,'<span class="bdg">元の式のあと（区分の判定）</span>')+
   shared('支援総額（区分単価×面積）','区分が決まれば10aあたり単価が決まり、面積（10a単位）を掛けた額が交付見込額です。','支援総額 = 区分単価 × 総作付面積(a) ÷ 10',
-   `${n(v.uS,0)} × ${n(v.a10,2)} = ${n(v.totS,0)} 円（${TIERS[v.tS]}）`,`${n(v.uM,0)} × ${n(v.a10,2)} = ${n(v.totM,0)} 円（${TIERS[v.tM]}）`);
+   `${n(v.uS,0)} × ${n(v.a10,2)} = ${n(v.totS,0)} 円（${TIERS[v.tS]}）`,`${n(v.uM,0)} × ${n(v.a10,2)} = ${n(v.totM,0)} 円（${TIERS[v.tM]}）`,'<span class="bdg">元の式のあと（区分の判定）</span>');
 
-const top=`<div class="note" style="grid-column:1/-1"><b>はじめに（両方式で共通）</b></div>`+
-  shared('10aロール個数（面積の換算）','総ロール数を面積で割ると、10a（=10アール）あたりに換算したロール数になります。ほ場面積が違っても同じ物差しで比べられるようにするためです。','10aロール数 = 総ロール数 ÷ 総作付面積(a) × 10',
-   `${n(v.N,0)} ÷ ${n(v.A,1)} × 10 = ${n(v.r10)} 個/10a`,`${n(v.N,0)} ÷ ${n(v.A,1)} × 10 = ${n(v.r10)} 個/10a`);
+const fmap=`<div class="fm"><b>まず、資料の【計算式】を3つの部品に分けます（両方式で共通）</b>`+
+   `<div class="row"><b>両方式共通</b>：<span class="p1">① 1ロールあたりの乾物重量</span> × <span class="p2">② 総ロール個数</span> ÷ <span class="p3">③ 総作付面積</span></div>`+
+   `<div class="row">方式で違うのは <span class="p1">①</span> の求め方だけです（②③は同じ）。</div>`+
+   `<div class="row">　<b>簡易方式</b>：<span class="p1">①</span> ＝ 乾物密度 × ロールの容積</div>`+
+   `<div class="row">　<b>計測方式</b>：<span class="p1">①</span> ＝ 平均原物重量 × (100%－水分率)</div>`+
+   `<table><tr><th>元の式の部品</th><th>この画面で説明するステップ</th></tr>`+
+   `<tr><td><span class="p1">①</span></td><td>`+
+   `<div><b>簡易</b>：直径 ${n(v.d)}m・高さ ${n(v.h)}m → 「ロール容積」${n(v.vol,3)}m³ → × 乾物密度 ${n(v.den,0)}kg/m³ → <span class="p1">① ＝ ${n(v.dmS)}kg/個</span>（「1ロール乾物重量」）</div>`+
+   `<div><b>計測</b>：平均原物重量 ${n(v.raw,0)}kg → × (100%－水分率 ${n(v.w*100,0)}%) → <span class="p1">① ＝ ${n(v.dmM)}kg/個</span>（「1ロール乾物重量（水分除去）」）</div></td></tr>`+
+   `<tr><td><span class="p2">②</span> ÷ <span class="p3">③</span></td><td>「10aロール個数」（先に、面積あたりのロール個数にそろえます）</td></tr>`+
+   `<tr><td><span class="p1">①</span> × (<span class="p2">②</span> ÷ <span class="p3">③</span>)</td><td>「乾物単収」（ここで元の式が完成します）</td></tr>`+
+   `<tr><td>元の式のあと</td><td>「基準単収に対する割合」→「支援総額」</td></tr></table></div>`;
+ const top=fmap+`<div class="note" style="grid-column:1/-1"><b>はじめに：②÷③（両方式で共通）</b></div>`+
+  shared('10aロール個数（面積の換算）',
+   `<div class="locate">元の式のどの部分？　<span class="p1 off">① 1ロールの乾物重量</span> × <span class="p2">② 総ロール個数</span> ÷ <span class="p3">③ 総作付面積</span>　のうち、<b>②÷③</b> の部分です（①は次のステップで作ります）。</div>`+
+   `<div class="why2"><b>なぜ先に②÷③だけ計算するの？</b>　元の式のままだと ${n(v.N,0)}個 ÷ ${n(v.A*100,0)}m² = ${n(v.N/(v.A*100),3)} 個/m² となり、1m²あたりの小さな数になります。助成の基準は10a（=1,000m²）あたりなので、先に「10aあたり何個か」にそろえます。そうすると、あとは①を掛けるだけで基準単収と比べられます。</div>`,
+   '10aロール個数 = 総ロール個数 ÷ 総作付面積(a) × 10',
+   `${n(v.N,0)} ÷ ${n(v.A,1)} × 10 = ${n(v.r10)} 個/10a`,`${n(v.N,0)} ÷ ${n(v.A,1)} × 10 = ${n(v.r10)} 個/10a`,'<span class="bdg p23">元の式 ②÷③</span>');
  const split=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから方式ごとの流れです（簡易方式は左、計測方式は右）</b></div>`;
  $('expl').innerHTML=top+split+left+right+common;
 }
