@@ -45,27 +45,55 @@ svg{max-width:100%;height:auto}
 #chart svg{width:100%}
 @media(max-width:700px){.two{grid-template-columns:1fr}h1{font-size:22px}}
 @media print{body{background:#fff;color:#000;background-image:none}h1{color:#000;background:none;box-shadow:none;padding:0}.card{box-shadow:none;break-inside:avoid}input,select{border:none;background:none}}
+
+/* 入力レイアウト */
+.sec{margin:14px 0 6px;font-size:16px;font-weight:700;letter-spacing:.05em;color:var(--mu)}
+.sec:first-of-type{margin-top:0}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:560px}
+.fld{position:relative}
+.fld input{padding-right:4.4em;text-align:right}
+.fld .u{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:15px;color:var(--mu);pointer-events:none}
+.mbox{padding:12px 14px 14px;border:1px solid var(--bd);border-top:5px solid var(--g);border-radius:14px;background:linear-gradient(180deg,rgba(46,125,79,.08),transparent 55%),var(--card)}
+.mbox.mm{border-top-color:var(--b);background:linear-gradient(180deg,rgba(42,111,219,.08),transparent 55%),var(--card)}
+.mbox h3{margin:0 0 8px;font-size:19px;color:var(--g)}
+.mbox.mm h3{color:var(--b)}
+.mbox .fld input{background:var(--card)}
+.dim{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:end;margin-bottom:10px}
+.dim .x{padding-bottom:7px;color:var(--mu);font-weight:700}
+@media(max-width:900px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.g3,.g2{grid-template-columns:1fr;max-width:none}}
 </style></head><body>
 <h1>飼料作物生産性向上助成 収量確認方式（簡易方式・計測方式）対比シミュレーター</h1>
 <div class="note">出典：農林水産省「生産性・付加価値向上直接支払交付金（向上支払）について」2026年12月 未定稿, P11-12（飼料作物生産性向上助成）。数値は今後変更の可能性あり。</div>
 
 <div class="card"><h2>入力</h2>
-<div class="grid">
+<div class="sec">① 対象区分</div>
+<div class="g3">
 <div><label>支援単価の作物区分</label><select id="crop"></select></div>
 <div><label>乾物密度の適用種類</label><select id="dens"></select></div>
-<div><label>基準単収（乾物 kg/10a）※手入力可</label><input id="std" type="number" step="1"></div>
-<div><label>総作付面積（a：アール）</label><input id="area" type="number" step="0.1" value="20"></div>
-<div><label>現在の総ロール個数（個）</label><input id="rolls" type="number" value="16"></div>
+<div><label>基準単収（乾物）※手入力可</label><div class="fld"><input id="std" type="number" step="1" inputmode="decimal"><span class="u">kg/10a</span></div></div>
 </div>
 <div id="warn"></div>
-<div class="two" style="margin-top:8px">
-<div class="grid"><div class="note" style="grid-column:1/-1"><b>簡易方式</b></div>
-<div><label>ロール直径（m）</label><input id="dia" type="number" step="0.05" value="1.0"></div>
-<div><label>ロール高さ・幅（m）</label><input id="hgt" type="number" step="0.05" value="1.0"></div>
-<div><label>適用乾物密度（kg/m³）</label><input id="den" type="number" step="1"></div></div>
-<div class="grid"><div class="note" style="grid-column:1/-1"><b>計測方式</b></div>
-<div><label>1ロール平均原物重量（kg）</label><input id="raw" type="number" value="250"></div>
-<div><label>水分率（%）</label><input id="mc" type="number" value="60"></div></div>
+<div class="sec">② ほ場・実績</div>
+<div class="g2">
+<div><label>総作付面積</label><div class="fld"><input id="area" type="number" step="0.1" value="20" inputmode="decimal"><span class="u">a</span></div></div>
+<div><label>現在の総ロール個数</label><div class="fld"><input id="rolls" type="number" value="16" inputmode="numeric"><span class="u">個</span></div></div>
+</div>
+<div class="sec">③ 方式別の入力</div>
+<div class="two">
+<div class="mbox"><h3>簡易方式</h3>
+<div class="dim">
+<div><label>ロール直径</label><div class="fld"><input id="dia" type="number" step="0.05" value="1.0" inputmode="decimal"><span class="u">m</span></div></div>
+<span class="x">×</span>
+<div><label>高さ・幅</label><div class="fld"><input id="hgt" type="number" step="0.05" value="1.0" inputmode="decimal"><span class="u">m</span></div></div>
+</div>
+<div><label>適用乾物密度</label><div class="fld"><input id="den" type="number" step="1" inputmode="decimal"><span class="u">kg/m³</span></div></div>
+</div>
+<div class="mbox mm"><h3>計測方式</h3>
+<div style="margin-bottom:10px"><label>1ロール平均原物重量</label><div class="fld"><input id="raw" type="number" value="250" inputmode="decimal"><span class="u">kg</span></div></div>
+<div><label>水分率</label><div class="fld"><input id="mc" type="number" value="60" inputmode="decimal"><span class="u">%</span></div></div>
+</div>
 </div></div>
 
 <div class="card"><h2>現在の実績でのサマリー</h2><div class="two" id="sum"></div></div>
