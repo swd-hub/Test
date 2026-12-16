@@ -15,6 +15,7 @@ h2{margin:0 0 10px;font-size:19px}
 .card{margin:14px 0;padding:16px;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--sh);overflow-x:auto}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 label{display:block;margin-bottom:3px;font-size:15px;color:var(--mu)}
 input,select{width:100%;padding:7px 9px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px}
 input:focus,select:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(107,191,126,.3)}
@@ -52,11 +53,111 @@ th{background:var(--th);color:var(--g)}
 .fx{font-size:15px;color:var(--mu);margin:0 0 2px}
 svg{width:100%;height:auto;display:block}
 svg text{font-family:"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Meiryo","Noto Sans JP","Noto Sans CJK JP",sans-serif}
-@media(max-width:900px){.g3{grid-template-columns:1fr}.g2{grid-template-columns:1fr}}
+@media(max-width:900px){.g3{grid-template-columns:1fr}.g2{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
 @media(max-width:700px){.sum{grid-template-columns:1fr}}
+
+/* ===== 計算過程（漫画解説）===== */
+.step{margin:10px 0;padding:10px 12px;text-align:left;background:var(--th);border-left:5px solid var(--g2);border-radius:12px}
+.step .ttl{margin-bottom:2px;font-weight:700;color:var(--g)}
+.step .why{font-size:16px}
+.step.mstep{background:linear-gradient(180deg,rgba(42,111,219,.08),transparent 70%),var(--th);border-left-color:var(--b)}
+.step.mstep .ttl{color:var(--b)}
+.mcell b{color:var(--b)}
+.mstep .ft th,.mcell .ft th{background:rgba(42,111,219,.12);color:var(--b)}
+.ft{width:auto;max-width:100%;margin:6px 0 2px;border-collapse:collapse;font-size:15px}
+.ft th{background:var(--th);color:var(--g);font-size:14px;font-weight:700;padding:4px 9px;border:1px solid var(--bd);text-align:center;line-height:1.35}
+.ft td{text-align:center;font-weight:700;padding:4px 9px;border:1px solid var(--bd);background:transparent}
+.ft tr:hover td{background:transparent}
+.ft td:first-child,.ft th:first-child{text-align:center}
+.pn{display:block;width:100%;max-width:560px;margin:6px auto;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.p1,.p2,.p3{padding:1px 8px;border-radius:8px;font-weight:700;white-space:nowrap}
+.p1{background:rgba(230,126,34,.25)}.p2{background:rgba(142,68,173,.22)}.p3{background:rgba(22,160,133,.25)}
+.bdg{display:inline-block;margin-left:8px;padding:0 10px;border-radius:999px;font-size:14px;font-weight:700;vertical-align:middle;background:rgba(127,127,127,.18)}
+.bdg.p1{background:rgba(230,126,34,.25)}
+.bdg.p23{background:linear-gradient(90deg,rgba(142,68,173,.25),rgba(22,160,133,.28))}
+.bdg.pall{background:linear-gradient(90deg,rgba(230,126,34,.28),rgba(142,68,173,.25),rgba(22,160,133,.28))}
+.fm{grid-column:1/-1;margin:0 0 6px;padding:10px 12px;border-left:5px solid var(--b);border-radius:12px;background:var(--th)}
+.fm .row{margin:4px 0;line-height:2.1}
+.fm table{margin-top:8px}.fm td,.fm th{text-align:left}
+.locate{margin:4px 0;line-height:2.1}
+.locate span.off{opacity:.35}
+.why2{margin-top:4px}
+.pdf-box{margin:0 0 14px;padding:12px 14px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;font-size:16px}
+.pdf-box .hd{font-weight:700;color:var(--g);margin-bottom:6px}
+.pdf-box.m-box .hd{color:var(--b)}
+.pdf-box .eq{padding:6px 10px;margin:6px 0;background:var(--card);border:1px solid var(--bd);border-radius:8px;font-weight:700}
+.pdf-box .sub{font-size:14px;color:var(--mu);line-height:1.55}
+
+/* ===== 印刷用レイアウト（A4縦） ===== */
+@page{size:A4 portrait;margin:8mm}
+@media print{
+:root{--bg:#fff;--card:#fff;--tx:#1a1a1a;--mu:#555;--bd:#bbb;--g:#2e7d4f;--b:#1e5fbf;--th:#eef3e6;--sh:none}
+html,body{background:#fff!important;color:#000!important}
+body{max-width:none;margin:0;padding:0;font-size:10pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.noprint{display:none!important}
+h1{font-size:14pt;margin:0 0 3mm;padding:5px 10px;border-radius:6px;box-shadow:none;background:#2e7d4f!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-after:avoid}
+h2{font-size:11.5pt;margin:0 0 3px;break-after:avoid}
+.note{font-size:8.5pt;line-height:1.35}
+.card{margin:0 0 3mm;padding:6px 8px;box-shadow:none;border-radius:6px;break-inside:avoid;page-break-inside:avoid;overflow:visible}
+.pb{break-before:page;page-break-before:always}
+.pr-pair{break-before:auto!important;page-break-before:auto!important}
+.g3{gap:5px}
+.g2{gap:5px}
+.two{grid-template-columns:1fr 1fr;gap:5px}
+.sec{margin:4px 0 2px;font-size:9pt}
+label{font-size:8.5pt;margin-bottom:0}
+input,select{font-size:9.5pt;padding:1px 4px;border:1px solid #999;border-radius:3px;background:#fff;color:#000;-webkit-appearance:none;appearance:none}
+.fld .u{font-size:8.5pt}
+.mbox,.box{box-shadow:none;break-inside:avoid;padding:6px;border-radius:6px}
+.mbox h3{font-size:10.5pt;margin-bottom:3px}
+.sum{gap:6px}
+.big{font-size:14pt;margin-top:2px}
+table,.box table{font-size:9pt}
+th,td{padding:1px 4px}
+tr{break-inside:avoid}
+th{background:#eef3e6!important;color:#2e7d4f!important}
+.hl,td.hl{background:#fff1b8!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.err,.inf{padding:4px 7px;font-size:9pt;margin-top:4px;break-inside:avoid}
+.err{background:#fde4e1!important;color:#9b1c10!important;border:1px solid #e57368}
+.inf{background:#e3f0fd!important;color:#134a8e!important;border:1px solid #7aa9e0}
+.charts{grid-template-columns:1fr 1fr;gap:5px}
+.charts .card{margin:0!important;padding:4px 6px}
+.ct{font-size:9.5pt;margin:0}
+.lg{font-size:8pt;margin:0 0 2px}
+.fx{font-size:7.5pt;margin:0}
+.charts svg{height:46mm;width:100%}
+.pr-pair{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:start}
+.pr-pair .card{margin:0}
+.pr-pair table{font-size:7.5pt}
+.pr-pair th,.pr-pair td{padding:0 2px}
+#gpat svg{width:165mm;height:88mm;margin:0 auto}
+.step{margin:1.2mm 0;padding:1.2mm 2mm;background:none;border-left:1pt solid #6bbf7e;border-radius:0;break-inside:avoid;page-break-inside:avoid}
+.step .ttl{font-size:8.5pt;color:#000;margin-bottom:0.5mm}
+.step .why{font-size:7.5pt;line-height:1.35}
+.step.mstep{background:none;border-left-color:#2a6fdb}
+.step.mstep .ttl,.mcell b{color:#1f4fa8}
+.ft{margin:0.8mm 0 0.5mm;font-size:7pt}
+.ft th{background:none!important;color:#000;font-size:6.5pt;padding:0.4mm 1mm;border:0.3pt solid #999;line-height:1.25}
+.ft td{font-size:7pt;padding:0.4mm 1mm;border:0.3pt solid #999;background:none!important}
+.pn{width:46mm;max-width:46mm;margin:0.5mm auto;border-radius:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+.pdf-box{margin:0 0 1.5mm;padding:1.5mm 2mm;background:none;border:0.5pt solid #888;border-radius:0;font-size:7.5pt;break-inside:avoid;page-break-inside:avoid}
+.pdf-box .hd{color:#2e7d4f;font-size:8pt;margin-bottom:0.5mm}
+.pdf-box.m-box .hd{color:#2a6fdb}
+.pdf-box .eq{background:none;border:0.5pt solid #888;border-radius:0;font-size:7.5pt;padding:0.5mm 1.5mm;margin:0.5mm 0}
+.pdf-box .sub{font-size:7pt;color:#333;line-height:1.35}
+.fm{margin:0 0 1.5mm;padding:1.5mm 2mm;background:none;border-left:1pt solid #2a6fdb;border-radius:0;break-inside:avoid;page-break-inside:avoid}
+.fm .row{font-size:7.5pt;line-height:1.5;margin:0.5mm 0}
+.fm table{font-size:7pt;margin-top:0.5mm}
+.bdg{font-size:6.5pt;padding:0 1.5mm;margin-left:1.5mm;background:none;border:0.4pt solid #888;color:#000}
+.p1,.p2,.p3{padding:0 0.8mm;border-radius:0;font-weight:700;color:#000}
+.p1{background:#f6dcc0}.p2{background:#e5d4f0}.p3{background:#cdeee8}
+.locate{font-size:7.5pt;line-height:1.5}
+.why2{font-size:7pt;line-height:1.35}
+}
 </style>
 </head>
 <body>
+<div class="noprint" style="text-align:right;margin-bottom:8px"><button onclick="window.print()" style="padding:6px 16px;font:inherit;border-radius:8px;cursor:pointer">🖨️ 印刷</button></div>
 <h1>飼料作物助成 支援単価感度分析（水分率・現物重量・基準単収・ロール容積）</h1>
 <div class="note">出典：農林水産省「生産性・付加価値向上直接支払交付金（向上支払）について」2026年12月 未定稿, P11-12（飼料作物生産性向上助成）。数値は今後変更の可能性あり。島根県の基準単収は仮値です。</div>
 
@@ -92,14 +193,15 @@ svg text{font-family:"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN",
 
 <div class="card"><h2>現在の実績でのサマリー</h2><div id="sum" class="sum"></div></div>
 
-<div class="card">
+<div class="card pb">
 <h2>グラフ（左軸：支援単価、右軸：支援総額）</h2>
-<div class="note">実線は計測方式、破線は簡易方式です。簡易方式はロール寸法と密度で決まるため、水分率・現物重量を変えても一定の値になります。丸印が現在の入力値で、支援単価と、その単価での支援総額を表示しています。右軸は総作付面積に応じた支援総額（左軸と同じ位置に対応）です。</div>
+<div class="note">実線は計測方式、破線は簡易方式です。簡易方式はロール寸法と密度で決まるため、水分率・現物重量を変えても一定の値になります。丸印が現在の入力値です。現在の支援単価・支援総額は上のサマリーで確認できます。右軸は総作付面積に応じた支援総額（左軸と同じ位置に対応）です。紫の破線は損益分岐（簡易と計測の支援単価が入れ替わる横軸の値）で、数値は各グラフの見出し直下に表示しています。</div>
 <div class="charts" id="charts" style="margin-top:10px"></div>
 </div>
 
+<div class="pr-pair pb">
 <div class="card"><h2>方式判定クロス表（支援総額ベース）</h2>
-<div class="note"><b>○：計測方式の支援総額が簡易方式より多い（得になる）</b>／<b>×：同じか少ない</b>。判定は乾物量ではなく区分単価（支援総額）で行います。最下行は、その水分率で○になる最小の原物重量（次の区分に入る重さ）です。基準単収・乾物密度・直径・高さ・面積・ロール個数は現在の入力値を使用します。</div>
+<div class="note"><b>○：計測方式の支援総額が簡易方式より多い（得になる）</b>／<b>×：同じか少ない</b>。判定は乾物量ではなく区分単価（支援総額）で行います。最下行は、その水分率で○になる最小の現物重量（次の区分に入る重さ）です。基準単収・乾物密度・直径・高さ・面積・ロール個数は現在の入力値を使用します。</div>
 <div id="jpat"></div>
 </div>
 
@@ -107,10 +209,31 @@ svg text{font-family:"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN",
 <div class="note">現在の総作付面積・総ロール個数で計算します。各セルは「計測方式の支援総額 − 簡易方式の支援総額」で、ハイライトは計測方式が多く受け取れるセルです。基準単収は上の入力欄の値を使用します（初期値は島根県の仮値）。</div>
 <div id="apat"></div>
 </div>
+</div>
 
 <div class="card"><h2>支援総額クロス表のグラフ（計測方式 − 簡易方式）</h2>
-<div class="note">横軸：1ロールあたり原物重量、縦軸：支援総額の差（計測方式 − 簡易方式）。線は水分率ごと。上側の緑の領域は計測方式が有利、下側の赤の領域は簡易方式が有利です。0の位置（点線）は差がない状態です。</div>
+<div class="note">横軸：1ロールあたり現物重量、縦軸：支援総額の差（計測方式 − 簡易方式）。線は水分率ごと。上側の緑の領域は計測方式が有利、下側の赤の領域は簡易方式が有利です。0の位置（点線）は差がない状態です。</div>
 <div id="gpat"></div>
+</div>
+
+<div class="card pb">
+<h2>計算過程と論理の解説</h2>
+<div class="two">
+<div class="pdf-box">
+<div class="hd">📄 資料P12 計算式：簡易方式（ロールの場合）</div>
+<div><b>【申告内容】</b>総作付面積、総ロール個数、ロールの直径・高さ(幅)</div>
+<div class="eq">【計算式】1ロールあたりの乾物重量※ × 総ロール個数 ÷ 総作付面積</div>
+<div class="sub">※ 乾物密度 × ロールの容積（（直径÷2）<sup>2</sup> × π × 高さ(幅)）で算出<br>
+（例：稲WCSロール 直径1m×高さ1m・16個・2,000m²の場合 → 0.5×0.5×π×1.0＝0.785m³、0.785×150＝117.75kg/個、117.75×16÷2,000m²＝0.942kg/m²＝<b>942kg/10a</b>）</div>
+</div>
+<div class="pdf-box m-box">
+<div class="hd">📄 資料P12 計算式：計測方式（ロールの場合）</div>
+<div><b>【申告内容】</b>総作付面積、総ロール個数、1ロールあたり平均現物重量、水分率</div>
+<div class="eq">【計算式】1ロールあたり平均現物重量 × (100% − 水分率%) × 総ロール個数 ÷ 総作付面積</div>
+<div class="sub">※ 面積を m² で除した場合は kg/m² となるため、1,000倍（または 10a 単位の面積で除算）して <b>kg/10a</b> に換算し、資料P11の基準単収（基準単収の1/2未満・1/2以上〜2/3未満・2/3以上〜3/2未満・3/2以上）と対比します。</div>
+</div>
+</div>
+<div class="two" id="expl"></div>
 </div>
 
 <script>
@@ -156,6 +279,8 @@ const MC_COLORS=['#8e44ad','#16a085','#7f8c1f','#2a6fdb','#e08a00'];
 const C_S='#2e8b57', C_M='#1e6fd9';
 const $=id=>document.getElementById(id);
 const f=(x,d=0)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+// 長さ・面積・体積・密度（m・m²・m³・kg/m³）は小数点第2位まで（不要な0は表示しない）
+const fx=(x)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:0,maximumFractionDigits:2}):'—';
 const yen=x=>f(x)+'円';
 const diffTxt=d=>d===0?'±0円':(d>0?'+':'')+yen(d);
 const num=id=>parseFloat($(id).value);
@@ -195,22 +320,46 @@ function calc(){
  return {ok,crop,s,A,N,d,h,den,raw,w,r10,vol,yS,yM};
 }
 
-// 現在値の丸印とラベル（支援単価と、その単価での支援総額）
-// 両方式の単価が同じなら1つにまとめ、違えば高い方を上、低い方を下に置く
+// 現在値の丸印（位置のみ使用）
 function curPair(x,pm,ps,a10){
- const tot=p=>p*a10;
- if(Math.abs(pm-ps)<1){
-  return [{x,y:pm,color:C_M,lines:[`簡易・計測　単価${yen(pm)}`,`支援総額 ${yen(tot(pm))}`],up:true}];
+ return [{x,y:pm,color:C_M},{x,y:ps,color:C_S}];
+}
+
+// ===== 損益分岐（簡易と計測の支援単価が入れ替わる横軸の値）=====
+const LBL={1:'計測が有利',0:'同額',[-1]:'簡易が有利'};
+const stateOf=d=>d>0.5?1:d<-0.5?-1:0;
+
+// gap(x)＝計測の支援単価−簡易の支援単価。判定の状態が変わる境目を二分法で求める
+function breakEvens(gap,a,b,n=4000){
+ const res=[];
+ let px=a, ps=stateOf(gap(a));
+ for(let i=1;i<=n;i++){
+  const x=a+(b-a)*i/n, s=stateOf(gap(x));
+  if(s!==ps){
+   let lo=px, hi=x;
+   for(let k=0;k<60;k++){
+    const mid=(lo+hi)/2;
+    if(stateOf(gap(mid))===ps) lo=mid; else hi=mid;
+   }
+   res.push({x:(lo+hi)/2, from:ps, to:s});
+  }
+  px=x; ps=s;
  }
- const mUp=pm>=ps;
- return [
-  {x,y:pm,color:C_M,lines:[`計測　単価${yen(pm)}`,`支援総額 ${yen(tot(pm))}`],up:mUp},
-  {x,y:ps,color:C_S,lines:[`簡易　単価${yen(ps)}`,`支援総額 ${yen(tot(ps))}`],up:!mUp}
- ];
+ return res;
+}
+
+// 損益分岐の文章（左右で有利な方が入れ替わる点）
+function bpText(bp,sp){
+ if(!bp.length) return `なし（範囲全体で${LBL[stateOf(sp.gap(sp.xs[0]))]}）`;
+ return bp.map(q=>`${sp.fmt(q.x)}（左：${LBL[q.from]}／右：${LBL[q.to]}）`).join('、');
+}
+
+function legend(){
+ return `<div class="lg"><i style="border-color:${C_M}"></i>計測方式 <i class="d" style="border-color:${C_S}"></i>簡易方式 <i class="d" style="border-color:#7b3fa0"></i>損益分岐　<span class="note">（左軸：支援単価、右軸：支援総額）</span></div>`;
 }
 
 function plot(cfg){
- const {xmin,xmax,xt,xfmt,xlabel,ymax,P,a10,curves,cur}=cfg;
+ const {xmin,xmax,xt,xfmt,xlabel,ymax,P,a10,curves,cur,marks=[]}=cfg;
  const W=640,H=340,L=90,R=120,T=44,B=66;
  const X=x=>L+(Math.min(Math.max(x,xmin),xmax)-xmin)/(xmax-xmin)*(W-L-R);
  const Y=y=>H-B-(Math.min(y,ymax)/ymax)*(H-B-T);
@@ -236,21 +385,20 @@ function plot(cfg){
   g+=`<line x1="${X(x)}" x2="${X(x)}" y1="${H-B}" y2="${H-B+5}" stroke="currentColor"/><text x="${X(x)}" y="${H-B+22}" text-anchor="middle">${xfmt(x)}</text>`;
  });
 
+ // 損益分岐の縦線（文字は入れない）
+ marks.forEach(m=>{
+  const mx=X(m.x);
+  g+=`<line x1="${mx}" x2="${mx}" y1="${T}" y2="${H-B}" stroke="#7b3fa0" stroke-width="2" stroke-dasharray="6 3"/>`;
+ });
+
  // 曲線
  curves.forEach(c=>{
   g+=`<polyline fill="none" stroke="${c.color}" stroke-width="2.5" ${c.dash?'stroke-dasharray="7 4"':''} points="${c.pts.map(([x,y])=>X(x)+','+Y(y)).join(' ')}"/>`;
  });
 
- // 現在値の丸印とラベル（2行）
+ // 現在値の丸印（文字は入れない）
  cur.forEach(c=>{
-  const cx=X(c.x), cy=Y(c.y);
-  const up=c.up||cy>H-B-50;
-  const tx=Math.min(Math.max(cx,L+110),W-R-110);
-  const ys=up?[cy-34,cy-17]:[cy+20,cy+37];
-  g+=`<circle cx="${cx}" cy="${cy}" r="6.5" fill="${c.color}" stroke="#fff" stroke-width="1.5"/>`+
-     `<text text-anchor="middle" fill="${c.color}" font-weight="bold" style="stroke:var(--card);stroke-width:4px;paint-order:stroke">`+
-     c.lines.map((t,i)=>`<tspan x="${tx}" y="${ys[i]}">${t}</tspan>`).join('')+
-     `</text>`;
+  g+=`<circle cx="${X(c.x)}" cy="${Y(c.y)}" r="6.5" fill="${c.color}" stroke="#fff" stroke-width="1.5"/>`;
  });
 
  // 横軸ラベル
@@ -262,10 +410,6 @@ function plot(cfg){
  return g+'</svg>';
 }
 
-function legend(){
- return `<div class="lg"><i style="border-color:${C_M}"></i>計測方式 <i class="d" style="border-color:${C_S}"></i>簡易方式　<span class="note">（左軸：支援単価、右軸：支援総額）</span></div>`;
-}
-
 function render(){
  checkCombo();
  renderCross();
@@ -273,6 +417,7 @@ function render(){
  if(!v.ok){
   $('sum').innerHTML='';
   $('charts').innerHTML='<div class="err">⚠️ 総作付面積・基準単収などの入力値を確認してください。</div>';
+  $('expl').innerHTML='';
   return;
  }
  const cr=v.crop;
@@ -293,55 +438,38 @@ function render(){
  $('sum').innerHTML=card('','簡易方式',v.yS,priceS,totS,v.yS/v.s*100)+
                    card('m','計測方式',v.yM,priceM,totM,v.yM/v.s*100);
 
- const charts=[];
+ // 4つのグラフの定義：横軸の範囲、計測・簡易の支援単価、損益分岐の表示形式
+ const specs=[
+  {title:'① 横軸：水分率', xs:[30,90], xt:[30,40,50,60,70,80,90], xfmt:x=>x+'%', fmt:x=>f(x,1)+'%', xlabel:'水分率（%）',
+   meas:x=>priceOf(cr,v.s,v.raw*(1-x/100)*v.r10), simp:()=>priceS, cur:v.w*100,
+   fixed:`現物重量${f(v.raw)}kg・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`},
+  {title:'② 横軸：1ロールあたり平均現物重量', xs:[50,500], xt:[50,100,150,200,250,300,350,400,450,500], xfmt:x=>f(x), fmt:x=>f(x,1)+'kg', xlabel:'現物重量（kg/ロール）',
+   meas:x=>priceOf(cr,v.s,x*(1-v.w)*v.r10), simp:()=>priceS, cur:v.raw,
+   fixed:`水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`},
+  {title:'③ 横軸：基準単収', xs:[300,1800], xt:[300,600,900,1200,1500,1800], xfmt:x=>f(x), fmt:x=>f(x)+'kg/10a', xlabel:'基準単収（kg/10a）',
+   meas:x=>priceOf(cr,x,v.yM), simp:x=>priceOf(cr,x,v.yS), cur:v.s,
+   fixed:`現物重量${f(v.raw)}kg/ロール・水分率${f(v.w*100)}%・ロール容積${f(v.vol,2)}m³`},
+  {title:'④ 横軸：ロール容積', xs:[0.2,2.0], xt:[0.2,0.4,0.6,0.8,1.0,1.2,1.4,1.6,1.8,2.0], xfmt:x=>f(x,1), fmt:x=>fx(x)+'m³', xlabel:'ロール容積（m³）',
+   meas:()=>priceM, simp:x=>priceOf(cr,v.s,v.den*x*v.r10), cur:v.vol,
+   fixed:`現物重量${f(v.raw)}kg・水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a`}
+ ];
 
- // ① 水分率（%）
- {
-  const xs=sampleXs(30,90);
-  const meas=xs.map(m=>[m,priceOf(cr,v.s,v.raw*(1-m/100)*v.r10)]);
-  const simpleLine=[[30,priceS],[90,priceS]];
-  const svg=plot({xmin:30,xmax:90,xt:[30,40,50,60,70,80,90],xfmt:x=>x+'%',
-   xlabel:'水分率（%）',ymax,P,a10,
-   curves:[{pts:meas,color:C_M},{pts:simpleLine,color:C_S,dash:true}],
-   cur:curPair(v.w*100,priceM,priceS,a10)});
-  charts.push({title:'① 横軸：水分率',fixed:`現物重量${f(v.raw)}kg・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`,svg});
- }
- // ② 1ロールあたり現物重量（kg）
- {
-  const xs=sampleXs(50,500);
-  const meas=xs.map(r=>[r,priceOf(cr,v.s,r*(1-v.w)*v.r10)]);
-  const simpleLine=[[50,priceS],[500,priceS]];
-  const svg=plot({xmin:50,xmax:500,xt:[50,100,150,200,250,300,350,400,450,500],xfmt:x=>f(x),
-   xlabel:'現物重量（kg/ロール）',ymax,P,a10,
-   curves:[{pts:meas,color:C_M},{pts:simpleLine,color:C_S,dash:true}],
-   cur:curPair(v.raw,priceM,priceS,a10)});
-  charts.push({title:'② 横軸：1ロールあたり平均現物重量',fixed:`水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`,svg});
- }
- // ③ 基準単収（kg/10a）
- {
-  const xs=sampleXs(300,1800);
-  const meas=xs.map(sx=>[sx,priceOf(cr,sx,v.yM)]);
-  const simp=xs.map(sx=>[sx,priceOf(cr,sx,v.yS)]);
-  const svg=plot({xmin:300,xmax:1800,xt:[300,600,900,1200,1500,1800],xfmt:x=>f(x),
-   xlabel:'基準単収（kg/10a）',ymax,P,a10,
-   curves:[{pts:meas,color:C_M},{pts:simp,color:C_S,dash:true}],
-   cur:curPair(v.s,priceM,priceS,a10)});
-  charts.push({title:'③ 横軸：基準単収',fixed:`現物重量${f(v.raw)}kg/ロール・水分率${f(v.w*100)}%・ロール容積${f(v.vol,2)}m³`,svg});
- }
- // ④ ロール容積（m³）
- {
-  const xs=sampleXs(0.2,2.0);
-  const meas=xs.map(vx=>[vx,priceOf(cr,v.s,v.yM)]);              // 計測は容積に依存しない（一定）
-  const simp=xs.map(vx=>[vx,priceOf(cr,v.s,v.den*vx*v.r10)]);   // 簡易：容積×密度×10aロール個数
-  const xt=[0.2,0.4,0.6,0.8,1.0,1.2,1.4,1.6,1.8,2.0];
-  const svg=plot({xmin:0.2,xmax:2.0,xt,xfmt:x=>f(x,1),
-   xlabel:'ロール容積（m³）',ymax,P,a10,
-   curves:[{pts:meas,color:C_M},{pts:simp,color:C_S,dash:true}],
-   cur:curPair(v.vol,priceM,priceS,a10)});
-  charts.push({title:'④ 横軸：ロール容積',fixed:`現物重量${f(v.raw)}kg・水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a`,svg});
- }
+ const charts=specs.map(sp=>{
+  const [a,b]=sp.xs;
+  sp.gap=x=>sp.meas(x)-sp.simp(x);              // 計測−簡易（円/10a）
+  const bp=breakEvens(sp.gap,a,b);
+  const xs=sampleXs(a,b);
+  const svg=plot({xmin:a,xmax:b,xt:sp.xt,xfmt:sp.xfmt,xlabel:sp.xlabel,ymax,P,a10,
+   curves:[{pts:xs.map(x=>[x,sp.meas(x)]),color:C_M},
+           {pts:xs.map(x=>[x,sp.simp(x)]),color:C_S,dash:true}],
+   marks:bp.map(q=>({x:q.x,label:sp.fmt(q.x)})),
+   cur:curPair(sp.cur,priceM,priceS,a10)});
+  return {title:sp.title,fixed:sp.fixed,svg,bp,sp};
+ });
 
- $('charts').innerHTML=charts.map(c=>`<div class="card" style="margin:0"><div class="ct">${c.title}</div>${legend()}<div class="fx">固定値：${c.fixed}</div>${c.svg}</div>`).join('');
+ $('charts').innerHTML=charts.map(c=>`<div class="card" style="margin:0"><div class="ct">${c.title}</div>${legend()}<div class="fx">固定値：${c.fixed}</div><div class="fx" style="color:#7b3fa0;font-weight:700">損益分岐（横軸）：${bpText(c.bp,c.sp)}</div>${c.svg}</div>`).join('');
+
+ expl(v);
 }
 
 // ===== 下部：選択中の作物区分・乾物密度に連動する方式判定・支援総額の表とグラフ =====
@@ -373,11 +501,11 @@ function cellOf(b,raw,m){
  return {tM,totM,diff,win:diff>0};
 }
 
-// その水分率で○（支援総額が簡易方式より多い）になる最小の原物重量（kg、整数）
+// その水分率で○（支援総額が簡易方式より多い）になる最小の現物重量（kg、整数）
 function minRaw(b,m){
  if(b.tS>=3) return '—';
  const thr=NEXT_RATIO[b.tS]*b.s;          // 次の区分の下限（kg/10a）
- const k=b.r10*(1-m/100);                 // 原物1kgあたりの乾物単収（kg/10a）
+ const k=b.r10*(1-m/100);                 // 現物1kgあたりの乾物単収（kg/10a）
  if(!(k>0)) return '—';
  return f(Math.ceil(thr/k-1e-9));
 }
@@ -386,19 +514,19 @@ function minRaw(b,m){
 function judgeCross(p){
  const b=base(p);
  if(!b) return '<div class="note">総作付面積・総ロール個数・基準単収・直径・高さ・乾物密度を入力すると表示されます。</div>';
- let h=`<div class="note">${p.name}：簡易方式は1ロール ${b.vol.toFixed(3)}m³ × 乾物密度 ${f(b.den)}kg/m³ → 10aあたり乾物単収 ${f(b.yS,1)}kg（基準単収の ${f(b.yS/b.s*100,1)}%・${TIER_SHORT[b.tS]}）、支援総額 ${yen(b.totS)}</div>`;
- h+='<table><tr><th>原物重量（kg）</th>'+XMC.map(m=>`<th>水分率${m}%</th>`).join('')+'</tr>';
+ let h=`<div class="note">${p.name}：簡易方式は1ロール ${fx(b.vol)}m³ × 乾物密度 ${fx(b.den)}kg/m³ → 10aあたり乾物単収 ${f(b.yS,1)}kg（基準単収の ${f(b.yS/b.s*100,1)}%・${TIER_SHORT[b.tS]}）、支援総額 ${yen(b.totS)}</div>`;
+ h+='<table><tr><th>現物重量（kg）</th>'+XMC.map(m=>`<th>水分率${m}%</th>`).join('')+'</tr>';
  XRAW.forEach(raw=>{
   h+=`<tr><td>${f(raw)}</td>`+XMC.map(m=>{
    const c=cellOf(b,raw,m);
    return `<td class="${c.win?'hl':''}">${c.win?'○':'×'}</td>`;
   }).join('')+'</tr>';
  });
- h+='<tr><td>○になる最小の原物重量（kg）</td>'+XMC.map(m=>`<td>${minRaw(b,m)}</td>`).join('')+'</tr>';
+ h+='<tr><td>○になる最小の現物重量（kg）</td>'+XMC.map(m=>`<td>${minRaw(b,m)}</td>`).join('')+'</tr>';
  return h+'</table>';
 }
 
-// 支援総額の差データ：[水分率][原物重量] の差（計測−簡易）
+// 支援総額の差データ：[水分率][現物重量] の差（計測−簡易）
 function amountData(p){
  const b=base(p);
  if(!b) return null;
@@ -411,7 +539,7 @@ function amountCross(p){
  const d=amountData(p);
  if(!d) return '<div class="note">総作付面積・総ロール個数・基準単収・直径・高さ・乾物密度を入力すると表示されます。</div>';
  let h=`<div class="note">${p.name}（${p.cropName}・基準単収 ${f(d.s)}kg/10a）：簡易方式の支援総額 ${yen(d.totS)}（総作付面積 ${f(d.A,1)}a・総ロール個数 ${f(d.N)}個で固定）。</div>`;
- h+='<table><tr><th>原物重量（kg）</th>'+XMC.map(m=>`<th>水分率${m}%</th>`).join('')+'</tr>';
+ h+='<table><tr><th>現物重量（kg）</th>'+XMC.map(m=>`<th>水分率${m}%</th>`).join('')+'</tr>';
  XRAW.forEach((raw,ri)=>{
   h+=`<tr><td>${f(raw)}</td>`+XMC.map((m,mi)=>{
    const diff=d.series[mi][ri];
@@ -421,7 +549,7 @@ function amountCross(p){
  return h+'</table>';
 }
 
-// 支援総額クロス表のグラフ（折れ線）：横軸＝原物重量、縦軸＝支援総額の差（計測−簡易）、線＝水分率
+// 支援総額クロス表のグラフ（折れ線）：横軸＝現物重量、縦軸＝支援総額の差（計測−簡易）、線＝水分率
 function amountChartSVG(p){
  const d=amountData(p);
  if(!d) return '<div class="note">総作付面積・総ロール個数・基準単収・直径・高さ・乾物密度を入力すると表示されます。</div>';
@@ -448,7 +576,7 @@ function amountChartSVG(p){
  XRAW.forEach(r=>{
   gr+=`<text x="${X(r)}" y="${H-B+18}" text-anchor="middle">${f(r)}</text>`;
  });
- gr+=`<text x="${(L+W-R)/2}" y="${H-12}" text-anchor="middle">1ロールあたり原物重量（kg）</text>`;
+ gr+=`<text x="${(L+W-R)/2}" y="${H-12}" text-anchor="middle">1ロールあたり現物重量（kg）</text>`;
  gr+=`<text x="18" y="${(T+H-B)/2}" transform="rotate(-90 18 ${(T+H-B)/2})" text-anchor="middle">支援総額の差（円）</text>`;
  // 差がない基準線（0）
  gr+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" stroke-dasharray="5 3"/>`;
@@ -478,6 +606,245 @@ function renderCross(){
  $('jpat').innerHTML=head+judgeCross(p);
  $('apat').innerHTML=head+amountCross(p);
  $('gpat').innerHTML=head+amountChartSVG(p);
+}
+
+// ===== 計算過程（漫画解説）=====
+const BR='#8b5a2b';
+const WT='#5aa9e6';
+const SK='#fbd9b0';
+const HR='#5b3a29';
+
+function CYL(){
+ return `<path d="M23 38v46c0 5 14 9 32 9s32-4 32-9V38" fill="${BR}" stroke="#333"/><ellipse cx="55" cy="38" rx="32" ry="9" fill="#a46d38" stroke="#333"/>`;
+}
+function CYLS(){
+ return `<path d="M33 34v32c0 3.5 10 6.5 22 6.5s22-3 22-6.5V34" fill="${BR}" stroke="#333"/><ellipse cx="55" cy="34" rx="22" ry="6.5" fill="#a46d38" stroke="#333"/>`;
+}
+function LUMP(x,y,w,h){
+ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${BR}" stroke="#333"/>`;
+}
+function WLUMP(x,y,w,h){
+ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${WT}" stroke="#333"/><rect x="${x+4}" y="${y+4}" width="${Math.max(4,w*0.28)}" height="${Math.max(4,h*0.32)}" rx="2" fill="#fff" opacity=".85"/>`;
+}
+function LAYCYL(cx,yt,H,fr,rx,ry){
+ const x0=cx-rx,x1=cx+rx,yb=yt+H,ym=yt+H*(1-fr);
+ return `<path d="M${x0} ${yt}V${ym}A${rx} ${ry} 0 0 0 ${x1} ${ym}V${yt}Z" fill="${WT}"/><path d="M${x0} ${ym}A${rx} ${ry} 0 0 0 ${x1} ${ym}V${yb}A${rx} ${ry} 0 0 1 ${x0} ${yb}Z" fill="${BR}"/><ellipse cx="${cx}" cy="${yt}" rx="${rx}" ry="${ry}" fill="#9ccdf0" stroke="#333"/><path d="M${x0} ${yt}V${yb}A${rx} ${ry} 0 0 0 ${x1} ${yb}V${yt}" fill="none" stroke="#333"/><path d="M${x0} ${ym}A${rx} ${ry} 0 0 0 ${x1} ${ym}" fill="none" stroke="#333"/>`;
+}
+function BARREL(x,y,r){
+ const w=r*1.5, h=r*1.85;
+ const lx=x-w/2, ty=y-h/2, ry=w*0.24;
+ return `<path d="M${lx} ${ty+ry} Q${lx-2} ${y} ${lx} ${ty+h-ry} A${w/2} ${ry} 0 0 0 ${lx+w} ${ty+h-ry} Q${lx+w+2} ${y} ${lx+w} ${ty+ry} Z" fill="${BR}" stroke="#333" stroke-width="1.2"/><ellipse cx="${x}" cy="${ty+ry}" rx="${w/2}" ry="${ry}" fill="#a46d38" stroke="#333" stroke-width="1.2"/>`;
+}
+function PYR(x,y,bw,bh,wet,col){
+ const rows=[
+  [x-bw*1.5,y-bh],[x-bw*0.5,y-bh],[x+bw*0.5,y-bh],
+  [x-bw,y-bh*2],[x,y-bh*2],
+  [x-bw*0.5,y-bh*3]
+ ];
+ return rows.map(([bx,by])=>{
+  let s=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="1.5" fill="${col||BR}" stroke="#333" stroke-width="1.2"/>`;
+  if(wet) s+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh*0.3}" rx="1.5" fill="${WT}" stroke="#333" stroke-width="1"/>`;
+  return s;
+ }).join('');
+}
+function TX(x,y,text,color='#222'){
+ return `<text x="${x}" y="${y}" text-anchor="middle" font-size="9" fill="${color}">${text}</text>`;
+}
+function CARRY(innerSvg){
+ return `<g><rect x="4" y="14" width="112" height="74" rx="8" fill="#fff" stroke="#666" stroke-width="1.5" stroke-dasharray="4 3"/><g transform="translate(60 51) scale(1.15) translate(-60 -57)">${innerSvg}</g><path d="M60 91v21m-6-6l6 6l6-6" fill="none" stroke="#c0392b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+function RES(innerSvg){
+ return `<g transform="translate(-34 104)">${innerSvg}</g>`;
+}
+
+const PANELS=[
+[/容積/,
+ `<g transform="translate(0 62)">${CYL()}<path d="M23 38h64" stroke="#c0392b" stroke-dasharray="3 2"/><path d="M96 38v55" stroke="#c0392b"/>${TX(55,27,'ロールの直径','#c0392b')}${TX(106,62,'高さ（幅）','#c0392b')}</g>`,
+ ['ロールは円柱なのよ。','ロールの直径と','高さ（幅）が分かれば','大きさ（容積）が','決まるわ。']],
+[/乾物ベース/,
+ CARRY(CYLS())+RES(
+  `${WLUMP(66,26,56,28)}${TX(94,43,'水','#fff')}${LUMP(66,62,56,34)}${TX(94,82,'乾物','#fff')}${TX(94,108,'使うのは乾物','#c0392b')}`
+ ),
+ ['この大きさの中身は、','乾物と水でできているの。','使うのは乾物よ！']],
+[/水分除去/,
+ CARRY(`${LAYCYL(55,34,39,.45,22,6.5)}${TX(55,86,'現物1ロール','#333')}`)+RES(
+  `${WLUMP(66,26,56,28)}${TX(94,43,'水','#fff')}${LUMP(66,62,56,34)}${TX(94,82,'乾物','#fff')}${TX(94,108,'使うのは乾物','#c0392b')}`
+ ),
+ ['計った重さには水分が','たっぷり入っているの。','水を抜いた残りが','乾物の重さよ。']],
+[/ロール個数/,
+ `<g>`+
+  `<rect x="6" y="14" width="38" height="24" rx="2" fill="#cfe8b0" stroke="#333"/>`+
+  `<rect x="6" y="42" width="38" height="22" rx="2" fill="#cfe8b0" stroke="#333"/>`+
+  `<rect x="49" y="14" width="65" height="16" rx="2" fill="#cfe8b0" stroke="#333"/>`+
+  `<rect x="49" y="34" width="31" height="30" rx="2" fill="#cfe8b0" stroke="#333"/>`+
+  `<rect x="84" y="34" width="30" height="30" rx="2" fill="#cfe8b0" stroke="#333"/>`+
+  `${[[15,24],[27,21],[37,29],[22,33],[63,21],[82,23],[103,20],[15,50],[34,53],[60,44],[73,53],[58,57],[97,46]].map(([rx,ry])=>BARREL(rx,ry,4.6)).join('')}`+
+  `${TX(60,11,'ほ場全体','#333')}`+
+  `<path d="M60 66v12m-5-4l5 4l5-4" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`+
+  `<rect x="36" y="81" width="48" height="36" fill="#cfe8b0" stroke="#c0392b" stroke-width="1.5"/>`+
+  `${[[49,92],[61,91],[72,94],[53,106],[68,105]].map(([rx,ry])=>BARREL(rx,ry,5.2)).join('')}`+
+  `${TX(60,127,'10aあたりの平均','#c0392b')}`+
+ `</g>`,
+ ['ここではロールそのものを','数えるのよ。','10aあたり平均何個の','ロールがあるか見るわ。']],
+[/乾物単収/,
+ CARRY(`${LUMP(14,38,14,10)}${LUMP(32,38,14,10)}${LUMP(14,54,14,10)}${LUMP(32,54,14,10)}${TX(30,78,'乾物','#333')}`)+RES(
+  `${PYR(72,86,14,10,false)}${TX(72,46,'乾物','#333')}${TX(72,102,'10aぶん','#333')}`
+ ),
+ ['10aぶんのロールから','乾物だけを集めると、','これだけになるわ！']],
+[/現物単収/,
+ CARRY(`<rect x="36" y="36" width="48" height="36" fill="#cfe8b0" stroke="#c0392b" stroke-width="1.5"/>${[[49,49],[61,48],[72,51],[53,63],[68,62]].map(([rx,ry])=>BARREL(rx,ry,5.2)).join('')}${TX(60,84,'10aあたり','#c0392b')}`)+RES(
+  `${PYR(72,86,14,10,false,'#cdbb6a')}${TX(72,46,'現物','#333')}${TX(72,102,'10aぶん','#333')}`
+ ),
+ ['10aぶんのロールに','1ロールあたりの平均現物重量を掛けると、','刈り取った実際の重さ','（現物）が分かるわ。']],
+[/基準単収に対する割合/,
+  CARRY(`${PYR(60,76,8,7,false)}${TX(60,86,'乾物','#333')}`)+RES(
+   `<path d="M44 96H60V80H98V62H136V42H150" fill="none" stroke="#c0392b" stroke-width="2.5"/><line x1="42" y1="96" x2="152" y2="96" stroke="#333"/><circle cx="117" cy="62" r="5" fill="#2e8b57" stroke="#fff" stroke-width="1.2"/>${TX(60,107,'1/2','#333')}${TX(60,117,'(50%)','#555')}${TX(98,107,'2/3','#333')}${TX(98,117,'(約67%)','#555')}${TX(136,107,'3/2','#333')}${TX(136,117,'(150%)','#555')}`
+  ),
+  ['乾物の量が、基準単収の','何割にあたるか見るのよ。','1/2(50%)・2/3(約67%)・','3/2(150%)が境目なの！']],
+[/支援総額/,
+ CARRY(`<path d="M26 76H36V64H46V50H58V36H68" fill="none" stroke="#c0392b" stroke-width="2"/><circle cx="52" cy="50" r="4" fill="#2e7d4f"/>${TX(47,87,'この段','#2e7d4f')}`)+RES(
+  `<ellipse cx="88" cy="84" rx="14" ry="4" fill="#e5b832" stroke="#333"/><ellipse cx="88" cy="79" rx="14" ry="4" fill="#f0c84b" stroke="#333"/><ellipse cx="88" cy="74" rx="14" ry="4" fill="#f5d462" stroke="#333"/><circle cx="88" cy="40" r="17" fill="#f5c542" stroke="#333"/><text x="88" y="46" text-anchor="middle" font-size="18" font-weight="bold" fill="#333">¥</text><rect x="106" y="64" width="14" height="22" fill="#cfe8b0" stroke="#333"/>${TX(113,98,'面積','#333')}${TX(88,113,'交付見込額','#333')}`
+ ),
+ ['どの段にいるかで','単価が決まるわ。','それに面積を掛ければ、','交付見込額になるの！']]
+];
+
+function farmer(k){
+ const bc=['#4a90d9','#2e8b57','#d9534f','#8e6bbf','#e08a00','#2aa5a5','#4a90d9','#c0568a'][k];
+ const arm=d=>`<path d="${d}" fill="none" stroke="${bc}" stroke-width="5" stroke-linecap="round"/>`;
+ const hair=(k%2===0)
+  ? `<path d="M322 60c0-16 28-16 28 0v18h-6V64h-16v14h-6z" fill="${HR}" stroke="#333"/>`
+  : `<path d="M325 62q-9 6-5 20M347 62q9 6 5 20" fill="none" stroke="${HR}" stroke-width="5" stroke-linecap="round"/><circle cx="320" cy="83" r="3" fill="#e0407a" stroke="#333"/><circle cx="352" cy="83" r="3" fill="#e0407a" stroke="#333"/>`;
+ const arms=[
+  arm('M326 82L312 70')+`<circle cx="310" cy="69" r="3.5" fill="${SK}" stroke="#333"/>`,
+  arm('M326 82L316 66M346 82L356 66'),
+  arm('M346 82L352 64')+`<path d="M352 62v-12" stroke="#a07a20" stroke-width="2"/><ellipse cx="352" cy="48" rx="3" ry="6" fill="#e8c040" stroke="#333"/>`,
+  arm('M326 82L331 74'),
+  arm('M346 82L354 72')+`<path d="M354 72v-7" stroke="${SK}" stroke-width="4.5" stroke-linecap="round"/>`,
+  arm('M326 82L318 74')+`<path d="M316 108L320 62" stroke="#8a5a2b" stroke-width="3"/><path d="M314 62h12" stroke="#777" stroke-width="3"/>`,
+  arm('M326 82L318 76L322 68M346 82L354 76L350 68'),
+  arm('M346 82L357 68')+`<path d="M360 62q3 3 0 6" fill="none" stroke="#333"/>`
+ ][k];
+ const eyes=(k===5)
+  ? `<circle cx="331" cy="62" r="3.2" fill="#fff" stroke="#333"/><circle cx="341" cy="62" r="3.2" fill="#fff" stroke="#333"/><circle cx="331" cy="62" r="1.3" fill="#333"/><circle cx="341" cy="62" r="1.3" fill="#333"/>`
+  : (k===2)
+  ? `<path d="M329 62h4" stroke="#333" stroke-width="1.5"/><circle cx="341" cy="62" r="1.5" fill="#333"/>`
+  : (k===7)
+  ? `<path d="M329 63q2-3 4 0M339 63q2-3 4 0" fill="none" stroke="#333" stroke-width="1.5"/>`
+  : `<circle cx="331" cy="62" r="1.5" fill="#333"/><circle cx="341" cy="62" r="1.5" fill="#333"/>`;
+ const lashes=`<path d="M329 60l-2-2M343 60l2-2" stroke="#333" stroke-width="1.2"/>`;
+ const blush=`<circle cx="328" cy="67" r="2.5" fill="#ff9aa2" opacity=".75"/><circle cx="344" cy="67" r="2.5" fill="#ff9aa2" opacity=".75"/>`;
+ const mouth=[
+  `<path d="M331 68q5 4 10 0" fill="none" stroke="#333"/>`,
+  `<ellipse cx="336" cy="69" rx="3" ry="3.5" fill="#c0392b"/>`,
+  `<path d="M331 68q5 4 10 0" fill="none" stroke="#333"/>`,
+  `<path d="M332 69h8" stroke="#333"/><text x="350" y="46" font-size="12" fill="#c0392b">？</text>`,
+  `<path d="M330 67q6 8 12 0z" fill="#fff" stroke="#333"/>`,
+  `<ellipse cx="336" cy="70" rx="2.5" ry="3" fill="#c0392b"/>`,
+  `<path d="M331 68q5 4 10 0" fill="none" stroke="#333"/><text x="296" y="36" font-size="11" fill="#e08a00">✦</text>`,
+  `<path d="M331 67q5 5 10 0" fill="none" stroke="#333"/>`
+ ][k];
+ const hat=`<ellipse cx="336" cy="52" rx="19" ry="4" fill="#e0b060" stroke="#333"/><path d="M326 50c0-12 20-12 20 0z" fill="#e0b060" stroke="#333"/><circle cx="336" cy="46" r="3.2" fill="#d0021b"/><path d="M342 50l4 1-4 2z" fill="#e0407a"/><path d="M350 50l-4 1l4 2z" fill="#e0407a"/><circle cx="346" cy="51" r="2" fill="#e0407a"/>`;
+ const dress=`<path d="M326 74h20l4 24h-28z" fill="${bc}" stroke="#333"/><path d="M331 78h10l2 20h-14z" fill="#fff" stroke="#333" stroke-width="1"/>`;
+ const bangs=`<path d="M324 58q12-9 24 0q-12-4-24 0z" fill="${HR}" stroke="#333" stroke-width="1"/>`;
+ return `${hair}${dress}${arms}<circle cx="336" cy="62" r="12" fill="${SK}" stroke="#333"/>${bangs}${eyes}${lashes}${blush}${mouth}${hat}`;
+}
+
+function ico(title){
+ const idx=PANELS.findIndex(x=>x[0].test(title));
+ if(idx<0)return '';
+ const m=PANELS[idx];
+ const lines=m[2];
+ const bh=lines.length*17+14;
+ return `<svg class="pn" viewBox="0 0 360 240"><rect x="1" y="1" width="358" height="238" rx="4" fill="#fffdf0" stroke="#333" stroke-width="2"/>${m[1]}<g transform="translate(0 55)"><rect x="124" y="10" width="186" height="${bh}" rx="10" fill="#fff" stroke="#333"/><path d="M309 42l14 12l-14 2z" fill="#fff" stroke="#333"/><rect x="305" y="41" width="5" height="14" fill="#fff"/>${lines.map((l,i)=>`<text x="134" y="${29+i*17}" font-size="11.5" fill="#222">${l}</text>`).join('')}${farmer(idx)}</g></svg>`;
+}
+
+// 式の要素を見出し、その下に値を並べた表（pairs = [[見出し, 値], ...]）
+function ft(pairs){
+ return `<table class="ft"><tr>${pairs.map(([h])=>`<th>${h}</th>`).join('')}</tr><tr>${pairs.map(([,v])=>`<td>${v}</td>`).join('')}</tr></table>`;
+}
+
+function step(ttl,why,pairs,bdg='',note='',cls=''){
+ return `<div class="step ${cls}"><div class="ttl">${ttl}${bdg}</div>${ico(ttl)}<div class="why">${why}</div>${ft(pairs)}${note?`<div class="note">${note}</div>`:''}</div>`;
+}
+
+// 簡易・計測を横に並べる共通ステップ（絵は1つ、表は方式ごと）
+const shared=(ttl,why,pS,pM,bdg='',nS='',nM='')=>`<div class="step" style="grid-column:1/-1">`+
+  `<div class="ttl">${ttl}${bdg}</div><div style="display:flex;justify-content:center">${ico(ttl)}</div><div class="why">${why}</div>`+
+  `<div class="two"><div><b>簡易方式</b>${ft(pS)}${nS?`<div class="note">${nS}</div>`:''}</div>`+
+  `<div class="mcell"><b>計測方式</b>${ft(pM)}${nM?`<div class="note">${nM}</div>`:''}</div></div></div>`;
+
+function expl(v){
+  const n=(x)=>f(x,1);       // kg・個・%など（小数点第1位）
+  const y=(x)=>f(x);         // 円（整数）
+  const L=(x)=>fx(x);        // m・m²・m³・kg/m³（小数点第2位まで）
+
+  const a10=v.A/10;
+  const tS=tierOf(v.yS,v.s), tM=tierOf(v.yM,v.s);
+  const uS=unit(v.crop,tS), uM=unit(v.crop,tM);
+  const totS=uS*a10, totM=uM*a10;
+  const dmS=v.den*v.vol;          // 簡易：1ロールあたり乾物重量
+  const dmM=v.raw*(1-v.w);        // 計測：1ロールあたり乾物重量
+  const rawU=v.raw*v.r10;         // 計測：現物単収（kg/10a）
+
+  const left='<div><b>簡易方式</b>'+
+    step('ロールの容積（円柱の体積）','ロールは円柱なので、ロールの直径と高さ（幅）から1個の容積を求めます。計量不要で、申告寸法だけで収量を推計するための出発点です。',
+     [['(直径÷2)²',L((v.d/2)**2)+' m²'],['× π',L(Math.PI)],['× 高さ(幅)',L(v.h)+' m'],['＝ 容積',L(v.vol)+' m³/個']],
+     '<span class="bdg p1">元の式①の材料</span>')+
+    step('1ロールあたりの乾物重量（乾物ベース）','国が設定する乾物密度を掛けると、水分を除いた飼料成分量（乾物重量）に換算できます。助成の基準は乾物ベースなので必須の工程です。',
+     [['乾物密度',L(v.den)+' kg/m³'],['× 容積',L(v.vol)+' m³'],['＝ 1ロールあたり乾物重量',n(dmS)+' kg/ロール']],
+     '<span class="bdg p1">元の式①</span>')+
+    '</div>';
+
+  const right='<div class="mcell"><b>計測方式</b>'+
+    step('現物単収（10aあたりの実重量）','10aロール個数に1ロールあたり平均現物重量を掛けると、実際に刈り取った重さ（現物単収）が分かります。',
+     [['1ロールあたり平均現物重量',n(v.raw)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 現物単収',n(rawU)+' kg/10a']],
+     '<span class="bdg">参考（元の式にはない）</span>','','mstep')+
+    step('1ロールあたりの乾物重量（水分除去）','実際に計った現物重量から水分を除くと、1ロールあたりの乾物重量になります。',
+     [['1ロールあたり平均現物重量',n(v.raw)+' kg'],['× (1 − 水分率)',L(1-v.w)],['＝ 1ロールあたり乾物重量',n(dmM)+' kg/ロール']],
+     '<span class="bdg p1">元の式①</span>','','mstep')+
+    '</div>';
+
+  const common=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから先は両方式で同じ流れです（絵は共通。式は同じで、値だけ方式ごとに違います）</b></div>`+
+    shared('乾物単収（10aあたり）','1ロールあたりの乾物重量に10aロール個数を掛け、基準単収と同じ単位（kg/10a）の乾物単収にします。',
+     [['1ロールあたり乾物重量',n(dmS)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yS)+' kg/10a']],
+     [['1ロールあたり乾物重量',n(dmM)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yM)+' kg/10a']],
+     '<span class="bdg pall">元の式 ①×(②÷③) の完成</span>',
+     `元の式どおり一度に計算：${L(dmS)} × ${f(v.N)} ÷ ${L(v.A*100)}m² = ${L(v.yS/1000)} kg/m² = ${n(v.yS)} kg/10a`,
+     `元の式どおり一度に計算：${L(dmM)} × ${f(v.N)} ÷ ${L(v.A*100)}m² = ${L(v.yM/1000)} kg/m² = ${n(v.yM)} kg/10a`)+
+    shared('基準単収に対する割合','助成は、乾物単収が基準単収の何割にあたるかで単価が決まります。区分の境目は基準単収の 1/2（50%）・2/3（約67%）・3/2（150%）です。割合が分かれば、階段のどの区分にいるか分かります。',
+     [['乾物単収',n(v.yS)+' kg/10a'],['÷ 基準単収',n(v.s)+' kg/10a'],['＝ 割合',n(v.yS/v.s*100)+'%']],
+     [['乾物単収',n(v.yM)+' kg/10a'],['÷ 基準単収',n(v.s)+' kg/10a'],['＝ 割合',n(v.yM/v.s*100)+'%']],
+     '<span class="bdg">元の式のあと（区分の判定）</span>')+
+    shared('支援総額（区分単価×面積）','区分が決まれば10aあたり単価が決まり、面積（10a単位）を掛けた額が交付見込額です。',
+     [['区分単価',y(uS)+' 円/10a'],['× 総作付面積(a)',n(v.A)+' a'],['÷ 10','10'],['＝ 支援総額',y(totS)+' 円']],
+     [['区分単価',y(uM)+' 円/10a'],['× 総作付面積(a)',n(v.A)+' a'],['÷ 10','10'],['＝ 支援総額',y(totM)+' 円']],
+     '<span class="bdg">元の式のあと（区分の判定）</span>',
+     `区分：${TIERS[tS]}`,
+     `区分：${TIERS[tM]}`);
+
+  const fmap=`<div class="fm"><b>まず、資料の【計算式】を3つの部品に分けます（簡易方式と計測方式で共通）</b>`+
+    `<div class="row"><b>両方式共通</b>：<span class="p1">① 1ロールあたりの乾物重量</span> × <span class="p2">② 総ロール個数</span> ÷ <span class="p3">③ 総作付面積</span></div>`+
+    `<div class="row">方式で違うのは <span class="p1">①</span> の求め方だけです（②③は同じ）。</div>`+
+    `<div class="row">　<b>簡易方式</b>：<span class="p1">①</span> ＝ 乾物密度 × ロールの容積</div>`+
+    `<div class="row">　<b>計測方式</b>：<span class="p1">①</span> ＝ 1ロールあたり平均現物重量 × (100%－水分率)</div>`+
+    `<table><tr><th>元の式の部品</th><th>この画面で説明するステップ</th></tr>`+
+    `<tr><td><span class="p1">①</span></td><td>`+
+    `<div><b>簡易</b>：ロールの直径 ${L(v.d)}m・高さ(幅) ${L(v.h)}m → 「ロールの容積」${L(v.vol)}m³ → × 乾物密度 ${L(v.den)}kg/m³ → <span class="p1">① ＝ ${n(dmS)}kg/個</span>（「1ロールあたりの乾物重量」）</div>`+
+    `<div><b>計測</b>：1ロールあたり平均現物重量 ${n(v.raw)}kg → × (100%－水分率 ${n(v.w*100)}%) → <span class="p1">① ＝ ${n(dmM)}kg/個</span>（「1ロールあたりの乾物重量（水分除去）」）</div></td></tr>`+
+    `<tr><td><span class="p2">②</span> ÷ <span class="p3">③</span></td><td>「10aロール個数」（先に、面積あたりのロール個数にそろえます）</td></tr>`+
+    `<tr><td><span class="p1">①</span> × (<span class="p2">②</span> ÷ <span class="p3">③</span>)</td><td>「乾物単収」（ここで元の式が完成します）</td></tr>`+
+    `<tr><td>元の式のあと</td><td>「基準単収に対する割合」→「支援総額」</td></tr></table></div>`;
+
+  const top=fmap+`<div class="note" style="grid-column:1/-1"><b>はじめに：②÷③（両方式で共通）</b></div>`+
+    shared('10aロール個数（面積の換算）',
+     `<div class="locate">元の式のどの部分？　<span class="p1 off">① 1ロールあたりの乾物重量</span> × <span class="p2">② 総ロール個数</span> ÷ <span class="p3">③ 総作付面積</span>　のうち、<b>②÷③</b> の部分です（①は次のステップで作ります）。</div>`+
+     `<div class="why2"><b>なぜ先に②÷③だけ計算するの？</b>　元の式のままだと ${f(v.N)}個 ÷ ${L(v.A*100)}m² = ${L(v.N/(v.A*100))} 個/m² となり、1m²あたりの小さな数になります。助成の基準は10a（=1,000m²）あたりなので、先に「10aあたり何個か」にそろえます。そうすると、あとは①を掛けるだけで基準単収と比べられます。</div>`,
+     [['総ロール個数',n(v.N)],['÷ 総作付面積(a)',n(v.A)],['× 10','10'],['＝ 10aロール個数',n(v.r10)+' 個/10a']],
+     [['総ロール個数',n(v.N)],['÷ 総作付面積(a)',n(v.A)],['× 10','10'],['＝ 10aロール個数',n(v.r10)+' 個/10a']],
+     '<span class="bdg p23">元の式 ②÷③</span>');
+
+  const split=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから方式ごとの流れです（簡易方式は左、計測方式は右）</b></div>`;
+  $('expl').innerHTML=top+split+left+right+common;
 }
 
 function setStd(){$('std').value=SHIMANE_STD_YIELD[$('crop').value]}
