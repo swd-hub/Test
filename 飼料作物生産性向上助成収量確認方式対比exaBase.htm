@@ -42,6 +42,7 @@ tr:hover td{background:rgba(107,191,126,.12)}
 .pn{display:block;width:100%;max-width:560px;margin:6px 0;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 svg{max-width:100%;height:auto}
 #chart svg{width:100%}
+.gph svg{width:100%;height:auto}
 @media(max-width:700px){.two{grid-template-columns:1fr}}
 
 /* 式の要素を見出しにした表（簡易・計測で上下位置をそろえる） */
@@ -165,6 +166,7 @@ td.mc{background:rgba(42,111,219,.06);color:var(--tx)}
  .pn{width:46mm;max-width:46mm;margin:0.5mm auto;border-radius:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
  #chart{break-inside:avoid;page-break-inside:avoid}
  #chart svg{width:120mm;max-width:100%;height:auto;margin:0 auto;display:block}
+ .gph{break-inside:avoid;page-break-inside:avoid}
  .aux{font-size:6.8pt}
  .aux th,.aux td{padding:0.4mm 0.8mm}
  .note:last-child{margin-bottom:0}
@@ -228,6 +230,21 @@ td.mc{background:rgba(42,111,219,.06);color:var(--tx)}
 </div>
 <div class="two" id="expl"></div></div>
 
+<div class="card"><h2>方式判定クロス表（支援総額ベース）</h2>
+<div class="note"><b>○：計測方式の支援総額が簡易方式より多い（得になる）</b>／<b>×：同じか少ない</b>。判定は乾物量ではなく区分単価（支援総額）で行います。最下行は、その水分率で○になる最小の原物重量（次の区分に入る重さ）です。基準単収・乾物密度・直径・高さ・面積・ロール個数は現在の入力値を使用します。</div>
+<div id="jpat"></div>
+</div>
+
+<div class="card"><h2>支援総額クロス表（計測方式 − 簡易方式）</h2>
+<div class="note">現在の総作付面積・総ロール個数で計算します。各セルは「計測方式の支援総額 − 簡易方式の支援総額」で、ハイライトは計測方式が多く受け取れるセルです。基準単収は上の入力欄の値を使用します（初期値は島根県の仮値）。</div>
+<div id="apat"></div>
+</div>
+
+<div class="card"><h2>支援総額クロス表のグラフ（計測方式 − 簡易方式）</h2>
+<div class="note">横軸：1ロールあたり原物重量、縦軸：支援総額の差（計測方式 − 簡易方式）。線は水分率ごと。上側の緑の領域は計測方式が有利、下側の赤の領域は簡易方式が有利です。0の位置（点線）は差がない状態です。</div>
+<div id="gpat"></div>
+</div>
+
 <script>
 // 10aあたり支援単価（円）：p = [基準単収の1/2以上〜2/3未満, 2/3以上〜3/2未満, 3/2以上]; 1/2未満は0
 const PRICE={
@@ -249,6 +266,8 @@ const TIERS=['支援対象外（基準単収の1/2未満）','基準単収の1/2
 const TIER_SHORT=['対象外','1/2以上〜2/3未満','2/3以上〜3/2未満','3/2以上'];
 // 各区分の基準単収比率
 const RATIO=[0,0.5,2/3,1.5];
+// 次の区分の下限（基準単収に対する比率）：区分0→1、1→2、2→3
+const NEXT_RATIO=[0.5,2/3,1.5];
 // 作物区分 × 乾物密度種類の組み合わせ可否（ok:可 / info:注意付き可 / 未記載:エラー）
 const COMBO={
  wcs:{rice:'ok',hay:'info'},
@@ -264,12 +283,18 @@ const COMBO_MSG={
  'peren:corn':'永年生牧草に「青刈りとうもろこしサイレージロール」は組み合わせできません。作物区分を「飼料作物」にするか、種類を見直してください。',
  'peren:sorg':'永年生牧草に「ソルゴーサイレージロール」は組み合わせできません。作物区分を「飼料作物」にするか、種類を見直してください。'};
 
+// 方式判定・支援総額クロス表・グラフの設定
+const XRAW=[200,250,300,350,400,450,500,550,600];
+const XMC=[50,55,60,65,70];
+const MC_COLORS=['#8e44ad','#16a085','#7f8c1f','#2a6fdb','#e08a00'];
+
 const $=id=>document.getElementById(id);
-// 数量・割合などは小数点第1位に統一（呼び出し側の桁数指定は無視される）
+// 数量・割合などは小数点第1位に統一
 const f=(x)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:1,maximumFractionDigits:1}):'—';
 // 単位が「円」の数値は整数で表示
 const g=(x)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:0,maximumFractionDigits:0}):'—';
 const yen=x=>g(x)+'円';
+const diffTxt=d=>d===0?'±0円':(d>0?'+':'')+yen(d);
 
 $('crop').innerHTML=Object.entries(PRICE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
 $('dens').innerHTML=Object.entries(DENSITY).map(([k,v])=>`<option value="${k}">${v.n}（${v.d}）</option>`).join('');
@@ -344,7 +369,7 @@ function chart(v){
   gr+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="${r==1?'#e08a00':'#8886'}" stroke-dasharray="${r==1?'6 3':'2 3'}"/><text x="${x}" y="${H-B+14}" text-anchor="middle">${l}</text><text x="${x}" y="${H-B+29}" text-anchor="middle">${f(s*r)}</text>`;
  });
  gr+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">乾物収量（kg/10a）</text><text x="14" y="${(T+H-B)/2}" transform="rotate(-90 14 ${(T+H-B)/2})" text-anchor="middle">支援単価（円/10a）</text>`;
- const mk=(y,u,c,lab,dy)=>`<circle cx="${X(y)}" cy="${Y(u)}" r="7" fill="${c}" stroke="#fff" stroke-width="1.5"/><text x="${X(y)}" y="${Y(u)+dy}" text-anchor="middle" fill="${c}" font-weight="bold">簡易 ${f(y)}</text>`.replace('簡易 ',lab+' ');
+ const mk=(y,u,c,lab,dy)=>`<circle cx="${X(y)}" cy="${Y(u)}" r="7" fill="${c}" stroke="#fff" stroke-width="1.5"/><text x="${X(y)}" y="${Y(u)+dy}" text-anchor="middle" fill="${c}" font-weight="bold">${lab} ${f(y)}</text>`;
  gr+=mk(v.yS,v.uS,'#2e8b57','簡易',-12)+mk(v.yM,v.uM,'#1e6fd9','計測',20);
  $('chart').innerHTML=gr+'</svg>';
 }
@@ -412,6 +437,126 @@ function aux(v){
  }
  $('aux').innerHTML=h+'</table></div>';
 }
+
+// ===== 方式判定・支援総額の共通計算（区分単価で判定する） =====
+
+// 簡易方式の基準値（現在の入力値から）。判定はすべてこの値を基準にする
+function base(p){
+ const s=val('std'), A=val('area'), N=val('rolls');
+ const d=val('dia'), h=val('hgt'), den=val('den');
+ if(![s,A,N,d,h,den].every(isFinite)||!(s>0)||!(A>0)) return null;
+ const a10=A/10, r10=N/a10;
+ const vol=Math.PI*(d/2)**2*h;
+ const yS=den*vol*r10;
+ const tS=tierOf(yS,s);
+ return {crop:p.crop,s,A,N,a10,r10,vol,den,yS,tS,totS:unit(p.crop,tS)*a10};
+}
+
+// 1セル分の計算：計測方式の区分・支援総額・簡易方式との差（得かどうかは差で判定）
+function cellOf(b,raw,m){
+ const yM=raw*(1-m/100)*b.r10;
+ const tM=tierOf(yM,b.s);
+ const totM=unit(b.crop,tM)*b.a10;
+ const diff=totM-b.totS;
+ return {tM,totM,diff,win:diff>0};
+}
+
+// その水分率で○（支援総額が簡易方式より多い）になる最小の原物重量（kg、整数）
+function minRaw(b,m){
+ if(b.tS>=3) return '—';
+ const thr=NEXT_RATIO[b.tS]*b.s;          // 次の区分の下限（kg/10a）
+ const k=b.r10*(1-m/100);                 // 原物1kgあたりの乾物単収（kg/10a）
+ if(!(k>0)) return '—';
+ return g(Math.ceil(thr/k-1e-9));
+}
+
+// 方式判定クロス表：○＝計測方式の支援総額が簡易方式より多い
+function judgeCross(p){
+ const b=base(p);
+ if(!b) return '<div class="note">総作付面積・総ロール個数・基準単収・直径・高さ・乾物密度を入力すると表示されます。</div>';
+ let h=`<div class="note">${p.name}：簡易方式は1ロール ${b.vol.toFixed(3)}m³ × 乾物密度 ${g(b.den)}kg/m³ → 10aあたり乾物単収 ${f(b.yS)}kg（基準単収の ${f(b.yS/b.s*100)}%・${TIER_SHORT[b.tS]}）、支援総額 ${yen(b.totS)}</div>`;
+ h+='<table><tr><th>原物重量（kg）</th>'+XMC.map(m=>`<th>水分率${m}%</th>`).join('')+'</tr>';
+ XRAW.forEach(raw=>{
+  h+=`<tr><td>${g(raw)}</td>`+XMC.map(m=>{
+   const c=cellOf(b,raw,m);
+   return `<td class="${c.win?'hl':''}">${c.win?'○':'×'}</td>`;
+  }).join('')+'</tr>';
+ });
+ h+='<tr><td>○になる最小の原物重量（kg）</td>'+XMC.map(m=>`<td>${minRaw(b,m)}</td>`).join('')+'</tr>';
+ return h+'</table>';
+}
+
+// 支援総額の差データ：[水分率][原物重量] の差（計測−簡易）
+function amountData(p){
+ const b=base(p);
+ if(!b) return null;
+ const series=XMC.map(m=>XRAW.map(raw=>cellOf(b,raw,m).diff));
+ return {s:b.s,A:b.A,N:b.N,totS:b.totS,series};
+}
+
+// 支援総額クロス表（表形式）
+function amountCross(p){
+ const d=amountData(p);
+ if(!d) return '<div class="note">総作付面積・総ロール個数・基準単収・直径・高さ・乾物密度を入力すると表示されます。</div>';
+ let h=`<div class="note">${p.name}（${p.cropName}・基準単収 ${g(d.s)}kg/10a）：簡易方式の支援総額 ${yen(d.totS)}（総作付面積 ${f(d.A)}a・総ロール個数 ${g(d.N)}個で固定）。</div>`;
+ h+='<table><tr><th>原物重量（kg）</th>'+XMC.map(m=>`<th>水分率${m}%</th>`).join('')+'</tr>';
+ XRAW.forEach((raw,ri)=>{
+  h+=`<tr><td>${g(raw)}</td>`+XMC.map((m,mi)=>{
+   const diff=d.series[mi][ri];
+   return `<td class="${diff>0?'hl':''}">${diffTxt(diff)}</td>`;
+  }).join('')+'</tr>';
+ });
+ return h+'</table>';
+}
+
+// 支援総額クロス表のグラフ（折れ線）：横軸＝原物重量、縦軸＝支援総額の差（計測−簡易）、線＝水分率
+function amountChartSVG(p){
+ const d=amountData(p);
+ if(!d) return '<div class="note">総作付面積・総ロール個数・基準単収・直径・高さ・乾物密度を入力すると表示されます。</div>';
+ const W=640,H=340,L=90,R=20,T=48,B=52;
+ const xmin=XRAW[0], xmax=XRAW[XRAW.length-1];
+ const all=d.series.flat();
+ let lo=Math.min(0,...all), hi=Math.max(0,...all);
+ if(hi-lo<1) hi=lo+1;
+ const padv=(hi-lo)*0.08; lo-=padv; hi+=padv;
+ const X=x=>L+(x-xmin)/(xmax-xmin)*(W-L-R);
+ const Y=y=>T+(hi-y)/(hi-lo)*(H-T-B);
+ let gr=`<svg viewBox="0 0 ${W} ${H}" font-size="15" fill="currentColor"><rect width="${W}" height="${H}" fill="none"/>`;
+ // 有利・不利の領域
+ gr+=`<rect x="${L}" y="${T}" width="${W-L-R}" height="${Math.max(0,Y(0)-T)}" fill="rgba(46,125,79,.08)"/>`;
+ gr+=`<rect x="${L}" y="${Y(0)}" width="${W-L-R}" height="${Math.max(0,H-B-Y(0))}" fill="rgba(192,57,43,.06)"/>`;
+ gr+=`<text x="${L+8}" y="${T+16}" font-size="13" fill="#2e7d4f">▲ 計測方式が有利</text>`;
+ gr+=`<text x="${L+8}" y="${H-B-8}" font-size="13" fill="#9b1c10">▼ 簡易方式が有利</text>`;
+ // 軸と目盛り
+ gr+=`<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="currentColor"/>`;
+ for(let i=0;i<=4;i++){
+  const v=lo+(hi-lo)*i/4;
+  gr+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#8883"/><text x="${L-6}" y="${Y(v)+5}" text-anchor="end">${g(v)}</text>`;
+ }
+ XRAW.forEach(r=>{
+  gr+=`<text x="${X(r)}" y="${H-B+18}" text-anchor="middle">${g(r)}</text>`;
+ });
+ gr+=`<text x="${(L+W-R)/2}" y="${H-12}" text-anchor="middle">1ロールあたり原物重量（kg）</text>`;
+ gr+=`<text x="18" y="${(T+H-B)/2}" transform="rotate(-90 18 ${(T+H-B)/2})" text-anchor="middle">支援総額の差（円）</text>`;
+ // 差がない基準線（0）
+ gr+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" stroke-dasharray="5 3"/>`;
+ // 水分率ごとの線
+ XMC.forEach((m,mi)=>{
+  const col=MC_COLORS[mi];
+  const pts=XRAW.map((r,ri)=>X(r)+','+Y(d.series[mi][ri])).join(' ');
+  gr+=`<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${pts}"/>`;
+  XRAW.forEach((r,ri)=>{
+   gr+=`<circle cx="${X(r)}" cy="${Y(d.series[mi][ri])}" r="3.5" fill="${col}"/>`;
+  });
+ });
+ // 凡例
+ XMC.forEach((m,mi)=>{
+  const lx=L+mi*95;
+  gr+=`<line x1="${lx}" x2="${lx+22}" y1="${T-18}" y2="${T-18}" stroke="${MC_COLORS[mi]}" stroke-width="3"/><text x="${lx+28}" y="${T-13}" font-size="14">水分率${m}%</text>`;
+ });
+ return gr+'</svg>';
+}
+
 const BR='#8b5a2b';
 const WT='#5aa9e6';
 const SK='#fbd9b0';
@@ -562,7 +707,6 @@ function ico(title){
 }
 
 // 式の要素を見出し、その下に値を並べた表（pairs = [[見出し, 値], ...]）
-// 見出しの先頭に ×・÷・＝ を付けて演算子を表す。簡易・計測の表は同じ列構成にして上下をそろえる
 function ft(pairs){
  return `<table class="ft"><tr>${pairs.map(([h])=>`<th>${h}</th>`).join('')}</tr><tr>${pairs.map(([,v])=>`<td>${v}</td>`).join('')}</tr></table>`;
 }
@@ -651,6 +795,23 @@ function render(){
  cross(v);
  aux(v);
  expl(v);
+ renderPat();
+}
+
+// 選択中の作物区分と乾物密度の適用種類から、その都度パターンを作る
+function currentPat(){
+ const crop=$('crop').value, key=$('dens').value;
+ return {key, name:DENSITY[key].n, crop, cropName:PRICE[crop].n};
+}
+// 下部の表・グラフを、選択中の組み合わせについて表示
+function renderPat(){
+ const p=currentPat();
+ const st=(COMBO[p.crop]||{})[p.key];
+ const note=(st==='ok'||st==='info')?'':'<div class="note">※上の警告のとおり、この組み合わせは想定外です。以下は参考値です。</div>';
+ const head=`<div class="note" style="margin-top:8px"><b>${p.cropName} × ${p.name}</b></div>`+note;
+ $('jpat').innerHTML=head+judgeCross(p);
+ $('apat').innerHTML=head+amountCross(p);
+ $('gpat').innerHTML=head+amountChartSVG(p);
 }
 
 function setStd(){$('std').value=SHIMANE_STD_YIELD[$('crop').value]}
