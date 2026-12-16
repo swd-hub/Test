@@ -158,9 +158,6 @@ td.mc{background:rgba(42,111,219,.06);color:var(--tx)}
  .fm .row{font-size:7.5pt;line-height:1.5;margin:0.5mm 0}
  .fm table{font-size:7pt;margin-top:0.5mm}
  .bdg{font-size:6.5pt;padding:0 1.5mm;margin-left:1.5mm;background:none;border:0.4pt solid #888;color:#000}
-
-.fm table{font-size:7pt;margin-top:0.5mm}
- .bdg{font-size:6.5pt;padding:0 1.5mm;margin-left:1.5mm;background:none;border:0.4pt solid #888;color:#000}
  .p1,.p2,.p3{padding:0 0.8mm;border-radius:0;font-weight:700;color:#000}
  .p1{background:#f6dcc0}.p2{background:#e5d4f0}.p3{background:#cdeee8}
  .locate{font-size:7.5pt;line-height:1.5}
@@ -268,8 +265,11 @@ const COMBO_MSG={
  'peren:sorg':'永年生牧草に「ソルゴーサイレージロール」は組み合わせできません。作物区分を「飼料作物」にするか、種類を見直してください。'};
 
 const $=id=>document.getElementById(id);
-const f=(x,d=0)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
-const yen=x=>f(x)+'円';
+// 数量・割合などは小数点第1位に統一（呼び出し側の桁数指定は無視される）
+const f=(x)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:1,maximumFractionDigits:1}):'—';
+// 単位が「円」の数値は整数で表示
+const g=(x)=>isFinite(x)?x.toLocaleString('ja-JP',{minimumFractionDigits:0,maximumFractionDigits:0}):'—';
+const yen=x=>g(x)+'円';
 
 $('crop').innerHTML=Object.entries(PRICE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
 $('dens').innerHTML=Object.entries(DENSITY).map(([k,v])=>`<option value="${k}">${v.n}（${v.d}）</option>`).join('');
@@ -323,8 +323,8 @@ function sumCard(cls,name,t,r10,raw,y,u,tot,s){
   ? `<tr><td>&nbsp;</td><td>&nbsp;</td></tr>`
   : `<tr><td>10a原物単収</td><td>${f(raw)} kg/10a</td></tr>`;
  return `<div class="card ${cls}" style="margin:0"><b>${name}</b><div class="note">${TIERS[t]}</div>
-<table><tr><td>10aロール個数</td><td>${f(r10,2)} 個/10a</td></tr>${rawRow}
-<tr><td>乾物ベース単収</td><td>${f(y)} kg/10a（基準単収の ${f(y/s*100,1)}%）</td></tr><tr><td>適用単価</td><td>${yen(u)}/10a</td></tr></table>
+<table><tr><td>10aロール個数</td><td>${f(r10)} 個/10a</td></tr>${rawRow}
+<tr><td>乾物ベース単収</td><td>${f(y)} kg/10a（基準単収の ${f(y/s*100)}%）</td></tr><tr><td>適用単価</td><td>${yen(u)}/10a</td></tr></table>
 <div class="big">支援総額 ${yen(tot)}</div></div>`;
 }
 
@@ -333,31 +333,31 @@ function chart(v){
  const X=x=>L+(Math.min(Math.max(x,0),xm)/xm)*(W-L-R);
  const Y=y=>H-B-(y/ym)*(H-B-T);
  const pts=[[0,0],[s*0.5,0],[s*0.5,P[0]],[s*2/3,P[0]],[s*2/3,P[1]],[s*1.5,P[1]],[s*1.5,P[2]],[xm,P[2]]];
- let g=`<svg viewBox="0 0 ${W} ${H}" font-size="17" fill="currentColor"><rect width="${W}" height="${H}" fill="none"/>`;
- g+=`<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="currentColor"/>`;
+ let gr=`<svg viewBox="0 0 ${W} ${H}" font-size="17" fill="currentColor"><rect width="${W}" height="${H}" fill="none"/>`;
+ gr+=`<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="currentColor"/>`;
  [0,...P].forEach(p=>{
-  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="#8884" /><text x="${L-4}" y="${Y(p)+4}" text-anchor="end">${f(p)}</text>`;
+  gr+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="#8884" /><text x="${L-4}" y="${Y(p)+4}" text-anchor="end">${g(p)}</text>`;
  });
- g+=`<polyline fill="none" stroke="#c0392b" stroke-width="2.5" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+ gr+=`<polyline fill="none" stroke="#c0392b" stroke-width="2.5" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
  [[0.5,'1/2'],[2/3,'2/3'],[1,'基準単収'],[1.5,'3/2']].forEach(([r,l])=>{
   const x=X(s*r);
-  g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="${r==1?'#e08a00':'#8886'}" stroke-dasharray="${r==1?'6 3':'2 3'}"/><text x="${x}" y="${H-B+14}" text-anchor="middle">${l}</text><text x="${x}" y="${H-B+29}" text-anchor="middle">${f(s*r)}</text>`;
+  gr+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="${r==1?'#e08a00':'#8886'}" stroke-dasharray="${r==1?'6 3':'2 3'}"/><text x="${x}" y="${H-B+14}" text-anchor="middle">${l}</text><text x="${x}" y="${H-B+29}" text-anchor="middle">${f(s*r)}</text>`;
  });
- g+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">乾物収量（kg/10a）</text><text x="14" y="${(T+H-B)/2}" transform="rotate(-90 14 ${(T+H-B)/2})" text-anchor="middle">支援単価（円/10a）</text>`;
+ gr+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">乾物収量（kg/10a）</text><text x="14" y="${(T+H-B)/2}" transform="rotate(-90 14 ${(T+H-B)/2})" text-anchor="middle">支援単価（円/10a）</text>`;
  const mk=(y,u,c,lab,dy)=>`<circle cx="${X(y)}" cy="${Y(u)}" r="7" fill="${c}" stroke="#fff" stroke-width="1.5"/><text x="${X(y)}" y="${Y(u)+dy}" text-anchor="middle" fill="${c}" font-weight="bold">簡易 ${f(y)}</text>`.replace('簡易 ',lab+' ');
- g+=mk(v.yS,v.uS,'#2e8b57','簡易',-12)+mk(v.yM,v.uM,'#1e6fd9','計測',20);
- $('chart').innerHTML=g+'</svg>';
+ gr+=mk(v.yS,v.uS,'#2e8b57','簡易',-12)+mk(v.yM,v.uM,'#1e6fd9','計測',20);
+ $('chart').innerHTML=gr+'</svg>';
 }
 
 function consts(v){
  const cur=v.crop;
  let h='<table><tr><th>対象作物</th><th>基準単収の1/2未満</th><th>基準単収の1/2以上〜2/3未満</th><th>基準単収の2/3以上〜3/2未満</th><th>基準単収の3/2以上</th><th>島根県の基準単収（仮値・乾物kg/10a）</th></tr>';
  for(const k in PRICE){
-  h+=`<tr class="${k==cur?'hl':''}"><td>${PRICE[k].n}</td><td>0</td>${PRICE[k].p.map(p=>`<td>${f(p)}</td>`).join('')}<td>${f(SHIMANE_STD_YIELD[k])}</td></tr>`;
+  h+=`<tr class="${k==cur?'hl':''}"><td>${PRICE[k].n}</td><td>0</td>${PRICE[k].p.map(p=>`<td>${g(p)}</td>`).join('')}<td>${f(SHIMANE_STD_YIELD[k])}</td></tr>`;
  }
  h+='</table><div class="note">※島根県の基準単収は仮値（定数 SHIMANE_STD_YIELD）。</div><br><table><tr><th>国が設定する主な乾物密度</th><th>kg/m³</th></tr>';
  for(const k in DENSITY){
-  h+=`<tr class="${k==$('dens').value?'hl':''}"><td>${DENSITY[k].n}</td><td>${DENSITY[k].d}</td></tr>`;
+  h+=`<tr class="${k==$('dens').value?'hl':''}"><td>${DENSITY[k].n}</td><td>${f(DENSITY[k].d)}</td></tr>`;
  }
  $('consts').innerHTML=h+'</table>';
 }
@@ -377,9 +377,9 @@ function cross(v){
   // 簡易方式は水分率を使わないため原物単収は表示しない（raw10=null）
   const cell=(r,n,raw10,cur,m)=>{
    const k=(m?'mc ':'')+(cur?'hl':'');
-   return `<td class="${k}">${pre}${f(r,2)}個${suf}${raw10===null?'':`<br>(${f(raw10)}kg/10a)`}</td><td class="${k}">${pre}${f(n)}個</td><td class="${k}">${yen(u*v.a10)}</td>`;
+   return `<td class="${k}">${pre}${f(r)}個${suf}${raw10===null?'':`<br>(${f(raw10)}kg/10a)`}</td><td class="${k}">${pre}${f(n)}個</td><td class="${k}">${yen(u*v.a10)}</td>`;
   };
-  h+=`<tr><td>${TIERS[t]}</td><td>${f(u)}</td>${cell(rS,nS,null,t==v.tS,false)}${cell(rM,nM,rawM10,t==v.tM,true)}<td>${f(nS-nM)}個</td></tr>`;
+  h+=`<tr><td>${TIERS[t]}</td><td>${g(u)}</td>${cell(rS,nS,null,t==v.tS,false)}${cell(rM,nM,rawM10,t==v.tM,true)}<td>${f(nS-nM)}個</td></tr>`;
  }
  $('cross').innerHTML=h+'</table>';
 }
@@ -405,7 +405,7 @@ function aux(v){
   const uS=unit(v.crop,tS), uM=unit(v.crop,tM);
   const totS=uS*v.a10, totM=uM*v.a10;
   const c=n===cur0?'hl':'';
-  h+=`<tr class="${c}"><td>${f(n)}</td><td>${f(r10,2)}</td>`+
+  h+=`<tr class="${c}"><td>${f(n)}</td><td>${f(r10)}</td>`+
    `<td>${f(yS)}</td><td>${TIER_SHORT[tS]}</td><td>${yen(uS)}</td><td>${yen(totS)}</td>`+
    `<td class="mc">${f(rawM)}</td><td class="mc">${f(yM)}</td><td class="mc">${TIER_SHORT[tM]}</td><td class="mc">${yen(uM)}</td><td class="mc">${yen(totM)}</td>`+
    `<td>${yen(totS-totM)}</td></tr>`;
@@ -578,40 +578,41 @@ const shared=(ttl,why,pS,pM,bdg='',nS='',nM='')=>`<div class="step" style="grid-
   `<div class="mcell"><b>計測方式</b>${ft(pM)}${nM?`<div class="note">${nM}</div>`:''}</div></div></div>`;
 
 function expl(v){
- const n=(x,d=2)=>f(x,d);
+ const n=(x)=>f(x);
+ const y=(x)=>g(x);
 
  const left='<div><b>簡易方式</b>'+
   step('ロールの容積（円柱の体積）','ロールは円柱なので、ロールの直径と高さ（幅）から1個の容積を求めます。計量不要で、申告寸法だけで収量を推計するための出発点です。',
-   [['(直径÷2)²',n((v.d/2)**2,3)+' m²'],['× π',n(Math.PI,4)],['× 高さ(幅)',n(v.h)+' m'],['＝ 容積',n(v.vol,3)+' m³/個']],
+   [['(直径÷2)²',n((v.d/2)**2)+' m²'],['× π',n(Math.PI)],['× 高さ(幅)',n(v.h)+' m'],['＝ 容積',n(v.vol)+' m³/個']],
    '<span class="bdg p1">元の式①の材料</span>')+
   step('1ロールあたりの乾物重量（乾物ベース）','国が設定する乾物密度を掛けると、水分を除いた飼料成分量（乾物重量）に換算できます。助成の基準は乾物ベースなので必須の工程です。',
-   [['乾物密度',n(v.den,0)+' kg/m³'],['× 容積',n(v.vol,3)+' m³'],['＝ 1ロールあたり乾物重量',n(v.dmS)+' kg/ロール']],
+   [['乾物密度',n(v.den)+' kg/m³'],['× 容積',n(v.vol)+' m³'],['＝ 1ロールあたり乾物重量',n(v.dmS)+' kg/ロール']],
    '<span class="bdg p1">元の式①</span>')+
   '</div>';
 
  const right='<div class="mcell"><b>計測方式</b>'+
   step('原物単収（10aあたりの実重量）','10aロール個数に1ロールあたり平均原物重量を掛けると、実際に刈り取った重さ（原物単収）が分かります。',
-   [['1ロールあたり平均原物重量',n(v.raw,0)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 原物単収',n(v.rawM,0)+' kg/10a']],
+   [['1ロールあたり平均原物重量',n(v.raw)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 原物単収',n(v.rawM)+' kg/10a']],
    '<span class="bdg">参考（元の式にはない）</span>','','mstep')+
   step('1ロールあたりの乾物重量（水分除去）','実際に計った原物重量から水分を除くと、1ロールあたりの乾物重量になります。',
-   [['1ロールあたり平均原物重量',n(v.raw,0)+' kg'],['× (1 − 水分率)',n(1-v.w,2)],['＝ 1ロールあたり乾物重量',n(v.dmM)+' kg/ロール']],
+   [['1ロールあたり平均原物重量',n(v.raw)+' kg'],['× (1 − 水分率)',n(1-v.w)],['＝ 1ロールあたり乾物重量',n(v.dmM)+' kg/ロール']],
    '<span class="bdg p1">元の式①</span>','','mstep')+
   '</div>';
 
 const common=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから先は両方式で同じ流れです（絵は共通。式は同じで、値だけ方式ごとに違います）</b></div>`+
   shared('乾物単収（10aあたり）','1ロールあたりの乾物重量に10aロール個数を掛け、基準単収と同じ単位（kg/10a）の乾物単収にします。',
-   [['1ロールあたり乾物重量',n(v.dmS)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yS,0)+' kg/10a']],
-   [['1ロールあたり乾物重量',n(v.dmM)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yM,0)+' kg/10a']],
+   [['1ロールあたり乾物重量',n(v.dmS)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yS)+' kg/10a']],
+   [['1ロールあたり乾物重量',n(v.dmM)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yM)+' kg/10a']],
    '<span class="bdg pall">元の式 ①×(②÷③) の完成</span>',
-   `元の式どおり一度に計算：${n(v.dmS)} × ${n(v.N,0)} ÷ ${n(v.A*100,0)}m² = ${n(v.yS/1000,3)} kg/m² = ${n(v.yS,0)} kg/10a`,
-   `元の式どおり一度に計算：${n(v.dmM)} × ${n(v.N,0)} ÷ ${n(v.A*100,0)}m² = ${n(v.yM/1000,3)} kg/m² = ${n(v.yM,0)} kg/10a`)+
+   `元の式どおり一度に計算：${n(v.dmS)} × ${f(v.N)} ÷ ${f(v.A*100)}m² = ${n(v.yS/1000)} kg/m² = ${n(v.yS)} kg/10a`,
+   `元の式どおり一度に計算：${n(v.dmM)} × ${f(v.N)} ÷ ${f(v.A*100)}m² = ${n(v.yM/1000)} kg/m² = ${n(v.yM)} kg/10a`)+
   shared('基準単収に対する割合','助成は、乾物単収が基準単収の何割にあたるかで単価が決まります。区分の境目は基準単収の 1/2（50%）・2/3（約67%）・3/2（150%）です。割合が分かれば、階段のどの区分にいるか分かります。',
-   [['乾物単収',n(v.yS,0)+' kg/10a'],['÷ 基準単収',n(v.s,0)+' kg/10a'],['＝ 割合',n(v.yS/v.s*100,1)+'%']],
-   [['乾物単収',n(v.yM,0)+' kg/10a'],['÷ 基準単収',n(v.s,0)+' kg/10a'],['＝ 割合',n(v.yM/v.s*100,1)+'%']],
+   [['乾物単収',n(v.yS)+' kg/10a'],['÷ 基準単収',n(v.s)+' kg/10a'],['＝ 割合',n(v.yS/v.s*100)+'%']],
+   [['乾物単収',n(v.yM)+' kg/10a'],['÷ 基準単収',n(v.s)+' kg/10a'],['＝ 割合',n(v.yM/v.s*100)+'%']],
    '<span class="bdg">元の式のあと（区分の判定）</span>')+
   shared('支援総額（区分単価×面積）','区分が決まれば10aあたり単価が決まり、面積（10a単位）を掛けた額が交付見込額です。',
-   [['区分単価',n(v.uS,0)+' 円/10a'],['× 総作付面積(a)',n(v.A,1)+' a'],['÷ 10','10'],['＝ 支援総額',n(v.totS,0)+' 円']],
-   [['区分単価',n(v.uM,0)+' 円/10a'],['× 総作付面積(a)',n(v.A,1)+' a'],['÷ 10','10'],['＝ 支援総額',n(v.totM,0)+' 円']],
+   [['区分単価',y(v.uS)+' 円/10a'],['× 総作付面積(a)',n(v.A)+' a'],['÷ 10','10'],['＝ 支援総額',y(v.totS)+' 円']],
+   [['区分単価',y(v.uM)+' 円/10a'],['× 総作付面積(a)',n(v.A)+' a'],['÷ 10','10'],['＝ 支援総額',y(v.totM)+' 円']],
    '<span class="bdg">元の式のあと（区分の判定）</span>',
    `区分：${TIERS[v.tS]}`,
    `区分：${TIERS[v.tM]}`);
@@ -623,8 +624,8 @@ const fmap=`<div class="fm"><b>まず、資料の【計算式】を3つの部品
    `<div class="row">　<b>計測方式</b>：<span class="p1">①</span> ＝ 1ロールあたり平均原物重量 × (100%－水分率)</div>`+
    `<table><tr><th>元の式の部品</th><th>この画面で説明するステップ</th></tr>`+
    `<tr><td><span class="p1">①</span></td><td>`+
-   `<div><b>簡易</b>：ロールの直径 ${n(v.d)}m・高さ(幅) ${n(v.h)}m → 「ロールの容積」${n(v.vol,3)}m³ → × 乾物密度 ${n(v.den,0)}kg/m³ → <span class="p1">① ＝ ${n(v.dmS)}kg/個</span>（「1ロールあたりの乾物重量」）</div>`+
-   `<div><b>計測</b>：1ロールあたり平均原物重量 ${n(v.raw,0)}kg → × (100%－水分率 ${n(v.w*100,0)}%) → <span class="p1">① ＝ ${n(v.dmM)}kg/個</span>（「1ロールあたりの乾物重量（水分除去）」）</div></td></tr>`+
+   `<div><b>簡易</b>：ロールの直径 ${n(v.d)}m・高さ(幅) ${n(v.h)}m → 「ロールの容積」${n(v.vol)}m³ → × 乾物密度 ${n(v.den)}kg/m³ → <span class="p1">① ＝ ${n(v.dmS)}kg/個</span>（「1ロールあたりの乾物重量」）</div>`+
+   `<div><b>計測</b>：1ロールあたり平均原物重量 ${n(v.raw)}kg → × (100%－水分率 ${n(v.w*100)}%) → <span class="p1">① ＝ ${n(v.dmM)}kg/個</span>（「1ロールあたりの乾物重量（水分除去）」）</div></td></tr>`+
    `<tr><td><span class="p2">②</span> ÷ <span class="p3">③</span></td><td>「10aロール個数」（先に、面積あたりのロール個数にそろえます）</td></tr>`+
    `<tr><td><span class="p1">①</span> × (<span class="p2">②</span> ÷ <span class="p3">③</span>)</td><td>「乾物単収」（ここで元の式が完成します）</td></tr>`+
    `<tr><td>元の式のあと</td><td>「基準単収に対する割合」→「支援総額」</td></tr></table></div>`;
@@ -632,9 +633,9 @@ const fmap=`<div class="fm"><b>まず、資料の【計算式】を3つの部品
  const top=fmap+`<div class="note" style="grid-column:1/-1"><b>はじめに：②÷③（両方式で共通）</b></div>`+
   shared('10aロール個数（面積の換算）',
    `<div class="locate">元の式のどの部分？　<span class="p1 off">① 1ロールあたりの乾物重量</span> × <span class="p2">② 総ロール個数</span> ÷ <span class="p3">③ 総作付面積</span>　のうち、<b>②÷③</b> の部分です（①は次のステップで作ります）。</div>`+
-   `<div class="why2"><b>なぜ先に②÷③だけ計算するの？</b>　元の式のままだと ${n(v.N,0)}個 ÷ ${n(v.A*100,0)}m² = ${n(v.N/(v.A*100),3)} 個/m² となり、1m²あたりの小さな数になります。助成の基準は10a（=1,000m²）あたりなので、先に「10aあたり何個か」にそろえます。そうすると、あとは①を掛けるだけで基準単収と比べられます。</div>`,
-   [['総ロール個数',n(v.N,0)],['÷ 総作付面積(a)',n(v.A,1)],['× 10','10'],['＝ 10aロール個数',n(v.r10)+' 個/10a']],
-   [['総ロール個数',n(v.N,0)],['÷ 総作付面積(a)',n(v.A,1)],['× 10','10'],['＝ 10aロール個数',n(v.r10)+' 個/10a']],
+   `<div class="why2"><b>なぜ先に②÷③だけ計算するの？</b>　元の式のままだと ${f(v.N)}個 ÷ ${f(v.A*100)}m² = ${n(v.N/(v.A*100),3)} 個/m² となり、1m²あたりの小さな数になります。助成の基準は10a（=1,000m²）あたりなので、先に「10aあたり何個か」にそろえます。そうすると、あとは①を掛けるだけで基準単収と比べられます。</div>`,
+   [['総ロール個数',n(v.N)],['÷ 総作付面積(a)',n(v.A)],['× 10','10'],['＝ 10aロール個数',n(v.r10)+' 個/10a']],
+   [['総ロール個数',n(v.N)],['÷ 総作付面積(a)',n(v.A)],['× 10','10'],['＝ 10aロール個数',n(v.r10)+' 個/10a']],
    '<span class="bdg p23">元の式 ②÷③</span>');
 
  const split=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから方式ごとの流れです（簡易方式は左、計測方式は右）</b></div>`;
