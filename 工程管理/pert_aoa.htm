@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>PERT図 作成ツール（AOA形式）</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; background: #f8f9fa; color: #333; }
+  h2 { margin-top: 0; }
+  .box { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 15px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
+  th { background: #f1f3f5; }
+  input { width: 95%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; }
+  button { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+  .btn-add { background: #28a745; color: #fff; }
+  .btn-draw { background: #007bff; color: #fff; }
+  .btn-del { background: #dc3545; color: #fff; padding: 3px 8px; }
+  #summary { font-weight: bold; font-size: 1.1em; margin-bottom: 6px; color: #d9534f; }
+  #legend { font-size: 0.85em; color: #666; margin-bottom: 10px; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; font-weight: bold; padding: 4px 0; }
+  .learn p, .learn li { line-height: 1.7; font-size: 0.95em; }
+  .learn code, .calc code { background: #f1f3f5; padding: 1px 5px; border-radius: 3px; }
+  .calc table { width: auto; min-width: 520px; }
+  .calc th, .calc td { text-align: center; font-size: 0.9em; }
+  .calc td.l { text-align: left; }
+  .calc tr.crit td { color: #dc3545; font-weight: bold; }
+  .calc .f { font-family: monospace; font-size: 0.9em; line-height: 1.8; }
+  .calc .f .c { color: #dc3545; font-weight: bold; }
+  .calc .note { color: #666; font-size: 0.85em; }
+  #canvas-wrap { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+</style>
+</head>
+<body>
+<h2>PERT図 自動作成ツール（AOA形式）</h2>
+
+<div class="box">
+  <table id="taskTable">
+    <thead>
+      <tr>
+        <th style="width:10%">ID</th>
+        <th style="width:35%">作業名</th>
+        <th style="width:15%">所要日数</th>
+        <th style="width:30%">先行作業ID (カンマ区切り)</th>
+        <th style="width:10%">操作</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <button class="btn-add" onclick="addRow()">＋ 行を追加</button>
+  <button class="btn-draw" onclick="drawPert()">▶ PERT図を描画</button>
+</div>
+
+<div class="box">
+  <div id="summary"></div>
+  <div id="legend">○＝結合点（イベント）／実線矢印＝作業（上：日数、下：作業名）／点線矢印＝ダミー作業／結合点下の箱：上段＝最早結合点時刻、下段＝最遅結合点時刻／赤＝クリティカルパス</div>
+  <div id="canvas-wrap"><svg id="svg" width="800" height="400"></svg></div>
+</div>
+
+<div class="box calc" id="calc"></div>
+
+<div class="box learn">
+  <h3 style="margin-top:0">PERTの基礎知識</h3>
+
+  <details open>
+    <summary>1. PERTとは</summary>
+    <p>PERT（Program Evaluation and Review Technique）は、プロジェクトを「作業」と「作業の順序関係」で表し、<b>全体が最短で何日で終わるか</b>と、<b>遅れると全体が遅れる作業の連なり（クリティカルパス）</b>を求める手法です。作業ごとの余裕時間も分かるので、人手や日程の調整に使えます。</p>
+    <p>本ツールは各作業の所要日数を1つの値で入力します。原法のPERTは、楽観値a・最可能値m・悲観値bの三点見積もりから、期待日数 <code>te = (a + 4m + b) / 6</code>、標準偏差 <code>σ = (b − a) / 6</code> を求めて所要日数に使います。</p>
+  </details>
+
+  <details>
+    <summary>2. 図の読み方（アロー・ダイアグラム形式）</summary>
+    <ul>
+      <li><b>○（結合点・イベント）</b>：作業の開始や完了の「時点」を表します。番号は小さい方から大きい方へ振ります。</li>
+      <li><b>→（矢線）</b>：作業そのものを表します。矢線の上に日数、下に作業名を書きます。</li>
+      <li><b>点線の矢線（ダミー作業）</b>：日数0の「見かけの作業」で、順序関係だけを表します（下の5を参照）。</li>
+      <li><b>結合点の下の箱</b>：上段が最早結合点時刻（TE）、下段が最遅結合点時刻（TL）です。</li>
+      <li><b>赤い太線</b>：クリティカルパス。開始から終了までを結ぶ最も長い経路で、この日数が全体の最短完了日数です。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>3. 計算の手順</summary>
+    <ol>
+      <li><b>ネットワークを作る</b>：作業の先行関係から結合点と矢線を並べます。</li>
+      <li><b>前進計算（最早結合点時刻 TE）</b>：開始のTEを0として、左から右へ求めます。<br>
+        <code>TE(j) = max( TE(i) + 作業(i→j)の日数 )</code>（結合点jに入る全矢線の最大値）<br>
+        → 合流点では「一番遅く着く作業」を待つので最大値を取ります。最終結合点のTEが<b>最短完了日数</b>です。</li>
+      <li><b>後退計算（最遅結合点時刻 TL）</b>：最終結合点のTLをそのTEに合わせ、右から左へ求めます。<br>
+        <code>TL(i) = min( TL(j) − 作業(i→j)の日数 )</code>（結合点iから出る全矢線の最小値）<br>
+        → 「全体を遅らせないために、ここまでには始めておく」という期限なので、最小値を取ります。</li>
+      <li><b>余裕を調べる</b>：作業ごとに余裕時間を求めます（次の4）。</li>
+      <li><b>クリティカルパスを見つける</b>：余裕が0の作業をつなぐと、開始から終了までの経路になります。</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>4. 余裕時間の種類</summary>
+    <ul>
+      <li><b>全余裕（TF）</b> ＝ TL(終点) − TE(始点) − 日数。この作業を遅らせても全体の完了日が延びない最大の日数です。</li>
+      <li><b>自由余裕（FF）</b> ＝ TE(終点) − TE(始点) − 日数。後続作業の最早開始を遅らせずに、この作業だけ遅らせられる日数です。</li>
+      <li>全余裕が0の作業は<b>クリティカル作業</b>です。1日の遅れがそのまま全体の遅れになります。</li>
+      <li>非クリティカル作業でも、全余裕を使い切ると、後続の作業の余裕が減ることがあります（全余裕は経路上で共有されます）。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>5. ダミー作業が必要な理由</summary>
+    <p>ダミー作業は次の2つの場面で使います。</p>
+    <ul>
+      <li><b>先行関係を正しく表すため</b>：作業Xは「AとBの後」、作業Yは「Aの後だけ」の場合、AとBの完了点を1つにまとめるとYがBも待つことになってしまいます。そこでAの完了点からXの開始点へダミーをつなぎます。</li>
+      <li><b>並行作業を区別するため</b>：同じ2つの結合点の間に作業を2本引くと、どちらの作業か区別できません。片方の終端にダミーを挟んで別の結合点にします。</li>
+    </ul>
+    <p>ダミーの日数は0なので、所要日数には影響しません。</p>
+  </details>
+
+  <details>
+    <summary>6. 試してみよう</summary>
+    <ul>
+      <li>クリティカルパス上の作業（赤）の日数を短くすると、全体の完了日数は短くなりますか。短縮しすぎると、別の経路がクリティカルになることも確かめてみてください。</li>
+      <li>非クリティカル作業の日数を、全余裕の範囲内で延ばしても、完了日数は変わらないことを確認してください。</li>
+      <li>「先行作業ID」を書き換えて、ダミー作業が現れる（消える）場面を探してみてください。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const initialData = [
+  { id: 'A', name: '内容の設計やレイアウトなど', dur: 60, pred: '' },
+  { id: 'B', name: '写真の撮影', dur: 10, pred: 'A' },
+  { id: 'C', name: '素材の加工', dur: 5, pred: 'B' },
+  { id: 'D', name: 'テキストの作成', dur: 60, pred: 'A' },
+  { id: 'E', name: '図解内容の相談', dur: 20, pred: 'A' },
+  { id: 'F', name: '図解の作成', dur: 10, pred: 'E' },
+  { id: 'G', name: '図解の挿入', dur: 5, pred: 'F' },
+  { id: 'H', name: 'コピー作成', dur: 30, pred: 'C, D' },
+  { id: 'I', name: '校正と修正', dur: 30, pred: 'H, G' },
+  { id: 'J', name: '印刷', dur: 10, pred: 'I' }
+];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function addRow(d = { id: '', name: '', dur: 1, pred: '' }) {
+  const tbody = document.querySelector('#taskTable tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="t-id" value="${esc(d.id)}" placeholder="例: G"></td>
+    <td><input class="t-name" value="${esc(d.name)}" placeholder="作業内容"></td>
+    <td><input class="t-dur" type="number" min="0" value="${esc(d.dur)}"></td>
+    <td><input class="t-pred" value="${esc(d.pred)}" placeholder="例: A, B"></td>
+    <td><button class="btn-del" onclick="this.closest('tr').remove()">削除</button></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function wrapText(s, n = 9, maxLines = 3) {
+  const out = [];
+  for (let i = 0; i < s.length && out.length < maxLines; i += n) out.push(s.slice(i, i + n));
+  return out;
+}
+
+function drawPert() {
+  const sum = document.getElementById('summary');
+  const svg = document.getElementById('svg');
+  document.getElementById('calc').innerHTML = '';
+  const fail = msg => { sum.textContent = 'エラー: ' + msg; svg.innerHTML = ''; };
+
+  // ---- 入力読み取り ----
+  const T = {}, ids = [];
+  for (const r of document.querySelectorAll('#taskTable tbody tr')) {
+    const id = r.querySelector('.t-id').value.trim();
+    if (!id) continue;
+    if (T[id]) return fail(`ID「${id}」が重複しています。`);
+    const name = r.querySelector('.t-name').value.trim() || id;
+    const dur = Math.max(0, Number(r.querySelector('.t-dur').value) || 0);
+    const pred = [...new Set(r.querySelector('.t-pred').value.split(/[,、，]/).map(s => s.trim()).filter(Boolean))];
+    T[id] = { id, name, dur, pred };
+    ids.push(id);
+  }
+  if (!ids.length) { sum.textContent = ''; svg.innerHTML = ''; return; }
+  for (const id of ids) for (const p of T[id].pred) {
+    if (!T[p]) return fail(`作業「${id}」の先行作業「${p}」が存在しません。`);
+    if (p === id) return fail(`作業「${id}」が自分自身を先行作業にしています。`);
+  }
+
+  // 作業の循環チェック
+  const st = {};
+  let cyc = false;
+  const dfs = id => {
+    if (st[id] === 1) { cyc = true; return; }
+    if (st[id] === 2) return;
+    st[id] = 1;
+    T[id].pred.forEach(dfs);
+    st[id] = 2;
+  };
+  ids.forEach(dfs);
+  if (cyc) return fail('先行作業に循環参照があります。');
+
+  // ---- AOAネットワーク構築 ----
+  const keyOf = t => [...t.pred].sort().join(',');
+  const keysContaining = {};
+  const groups = {};
+  ids.forEach(id => {
+    const k = keyOf(T[id]);
+    (groups[k] = groups[k] || []).push(T[id]);
+    T[id].pred.forEach(p => (keysContaining[p] = keysContaining[p] || new Set()).add(k));
+  });
+
+  // 作業の終点結合点を表すunion-find
+  const par = {};
+  ids.forEach(i => par[i] = i);
+  const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+
+  // 後続を持たない作業は最終結合点に集約
+  const terminals = ids.filter(i => !keysContaining[i]);
+  terminals.forEach(i => uni(terminals[0], i));
+
+  // 先行集合が同一で、その作業群が他の集合に現れない場合は終点を共有
+  const exclusive = S => S.every(p => keysContaining[p].size === 1);
+  Object.keys(groups).forEach(key => {
+    const S = key ? key.split(',') : [];
+    if (S.length >= 2 && exclusive(S)) S.slice(1).forEach(p => uni(S[0], p));
+  });
+
+  const endOf = id => 'e:' + find(id);
+  const edges = [];
+  const dummySet = new Set();
+  const addDummy = (f, t) => {
+    if (f === t) return;
+    const k = f + '>' + t;
+    if (dummySet.has(k)) return;
+    dummySet.add(k);
+    edges.push({ from: f, to: t, dur: 0, dummy: true });
+  };
+
+  const startOf = {};
+  Object.keys(groups).forEach(key => {
+    const S = key ? key.split(',') : [];
+    let node;
+    if (S.length === 0) node = 'S';
+    else if (S.length === 1) node = endOf(S[0]);
+    else if (exclusive(S)) node = endOf(S[0]);
+    else { node = 'n:' + key; S.forEach(p => addDummy(endOf(p), node)); }
+    groups[key].forEach(t => startOf[t.id] = node);
+  });
+
+  // 作業（矢線）。同一結合点間の並行作業はダミーで分離
+  const seen = new Set();
+  ids.forEach(id => {
+    const t = T[id], f = startOf[id], to = endOf(id), k = f + '>' + to;
+    if (seen.has(k)) {
+      const x = 'x:' + id;
+      edges.push({ from: f, to: x, dur: t.dur, task: t });
+      edges.push({ from: x, to: to, dur: 0, dummy: true });
+    } else {
+      seen.add(k);
+      edges.push({ from: f, to: to, dur: t.dur, task: t });
+    }
+  });
+
+  // ---- 結合点の時刻計算 ----
+  const nodes = [...new Set(edges.flatMap(e => [e.from, e.to]))];
+  const indeg = {}, out = {}, inn = {};
+  nodes.forEach(n => { indeg[n] = 0; out[n] = []; inn[n] = []; });
+  edges.forEach(e => { indeg[e.to]++; out[e.from].push(e); inn[e.to].push(e); });
+  const topo = [];
+  const q = nodes.filter(n => indeg[n] === 0);
+  while (q.length) {
+    const n = q.shift();
+    topo.push(n);
+    out[n].forEach(e => { if (--indeg[e.to] === 0) q.push(e.to); });
+  }
+  if (topo.length !== nodes.length) return fail('ネットワークを構築できませんでした（循環）。');
+
+  const TE = {}, TL = {}, layer = {};
+  nodes.forEach(n => { TE[n] = 0; layer[n] = 0; });
+  topo.forEach(n => out[n].forEach(e => {
+    TE[e.to] = Math.max(TE[e.to], TE[n] + e.dur);
+    layer[e.to] = Math.max(layer[e.to], layer[n] + 1);
+  }));
+  const total = Math.max(...nodes.map(n => TE[n]));
+  nodes.forEach(n => TL[n] = total);
+  [...topo].reverse().forEach(n => {
+    if (out[n].length) TL[n] = Math.min(...out[n].map(e => TL[e.to] - e.dur));
+  });
+
+  const eps = 1e-9;
+  const isCN = n => Math.abs(TE[n] - TL[n]) < eps;
+  edges.forEach(e => e.crit = isCN(e.from) && isCN(e.to) && Math.abs(TE[e.from] + e.dur - TE[e.to]) < eps);
+
+  // ---- レイアウト（層＝x、行＝y） ----
+  const byLayer = {};
+  nodes.forEach(n => (byLayer[layer[n]] = byLayer[layer[n]] || []).push(n));
+  const layers = Object.keys(byLayer).map(Number).sort((a, b) => a - b);
+  const row = {};
+  const offs = [0];
+  for (let i = 1; i <= 20; i++) offs.push(-i, i);
+  const prefOf = n => {
+    const ins = inn[n];
+    if (!ins.length) return 0;
+    const c = ins.find(e => e.crit && !e.dummy) || ins.find(e => e.crit);
+    return c ? row[c.from] : ins.reduce((s, e) => s + row[e.from], 0) / ins.length;
+  };
+  const usedAt = {};
+  layers.forEach(l => usedAt[l] = new Set());
+  const place = (n, l) => {
+    const base = Math.round(prefOf(n));
+    const off = offs.find(o => !usedAt[l].has(base + o));
+    row[n] = base + off;
+    usedAt[l].add(row[n]);
+  };
+  // 1) クリティカルな結合点を先に配置（主線を同じ行に通す）
+  layers.forEach(l => byLayer[l].filter(isCN).forEach(n => place(n, l)));
+  // 主線が層をまたぐ行は非クリティカル結合点から除外
+  edges.filter(e => e.crit).forEach(e => {
+    for (let l = layer[e.from] + 1; l < layer[e.to]; l++) usedAt[l].add(row[e.from]);
+  });
+  // 2) その他
+  layers.forEach(l => {
+    byLayer[l].filter(n => !isCN(n)).sort((a, b) => prefOf(a) - prefOf(b)).forEach(n => place(n, l));
+  });
+
+  // 結合点番号（層→行の順）
+  const sorted = [...nodes].sort((a, b) => layer[a] - layer[b] || row[a] - row[b]);
+  const num = {};
+  sorted.forEach((n, i) => num[n] = i + 1);
+
+  // ---- クリティカルパス表示 ----
+  const paths = [];
+  const walk = (n, pn, pt) => {
+    if (paths.length >= 10) return;
+    const ce = out[n].filter(e => e.crit);
+    if (!ce.length) { paths.push({ pn, pt }); return; }
+    ce.forEach(e => walk(e.to, [...pn, num[e.to]], e.task ? [...pt, e.task.id] : pt));
+  };
+  walk(topo[0], [num[topo[0]]], []);
+  sum.textContent = `最短完了日数: ${total}日 ｜ クリティカルパス: ` +
+    paths.map(p => `${p.pn.join('→')}（${p.pt.join('→')}）`).join(' ／ ');
+
+  // ---- 描画 ----
+  const R = 22, gapX = 190, gapY = 150, padX = 40, padTop = 40;
+  const rowVals = nodes.map(n => row[n]);
+  const minRow = Math.min(...rowVals), maxRow = Math.max(...rowVals);
+  const maxLayer = layers[layers.length - 1];
+  const X = n => padX + R + layer[n] * gapX;
+  const Y = n => padTop + (row[n] - minRow) * gapY + R;
+  const svgW = padX * 2 + R * 2 + maxLayer * gapX;
+  const svgH = padTop + (maxRow - minRow) * gapY + R * 2 + 70;
+  svg.setAttribute('width', svgW);
+  svg.setAttribute('height', svgH);
+
+  let html = `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+    <marker id="arr-crit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc3545"/></marker>
+  </defs>`;
+
+  const halo = 'paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round"';
+  let labels = '';
+
+  edges.forEach(e => {
+    const fx = X(e.from), fy = Y(e.from), tx = X(e.to), ty = Y(e.to);
+    const dx = tx - fx, dy = ty - fy, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const x1 = fx + ux * R, y1 = fy + uy * R, x2 = tx - ux * R, y2 = ty - uy * R;
+    const color = e.crit ? '#dc3545' : (e.dummy ? '#888' : '#444');
+    const w = e.crit ? 3 : 2;
+    const dash = e.dummy ? 'stroke-dasharray="6,4"' : '';
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" ${dash} marker-end="url(#${e.crit ? 'arr-crit' : 'arr'})"/>`;
+
+    if (!e.dummy) {
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      labels += `<text x="${mx}" y="${my - 8}" font-size="13" font-weight="bold" text-anchor="middle" fill="#333" ${halo}>${e.dur}日</text>`;
+      wrapText(e.task.name).forEach((ln, i) => {
+        labels += `<text x="${mx}" y="${my + 15 + i * 14}" font-size="12" text-anchor="middle" fill="#333" ${halo}>${esc(ln)}</text>`;
+      });
+    }
+  });
+  html += labels;
+
+  // 結合点
+  nodes.forEach(n => {
+    const x = X(n), y = Y(n), c = isCN(n);
+    const stroke = c ? '#dc3545' : '#333';
+    html += `<circle cx="${x}" cy="${y}" r="${R}" fill="#fff" stroke="${stroke}" stroke-width="2.5"/>
+      <text x="${x}" y="${y + 6}" font-size="18" font-weight="bold" text-anchor="middle" fill="${stroke}">${num[n]}</text>
+      <g transform="translate(${x - 26},${y + R + 6})">
+        <rect width="52" height="20" fill="#fff" stroke="${stroke}"/>
+        <rect y="20" width="52" height="20" fill="#fff" stroke="${stroke}"/>
+        <text x="26" y="14" font-size="12" text-anchor="middle" fill="#333">${TE[n]}日</text>
+        <text x="26" y="34" font-size="12" text-anchor="middle" fill="#333">${TL[n]}日</text>
+      </g>`;
+  });
+
+  svg.innerHTML = html;
+
+  // ---- 計算の過程（学習用） ----
+  const subs = n => `(${num[n]})`;
+  const calcEl = document.getElementById('calc');
+  let ch = '<h3 style="margin-top:0">計算の過程（上の入力データでの実際の計算）</h3>';
+  ch += '<p class="note">結合点番号は図の○の番号です。赤字＝余裕0（クリティカル）。</p>';
+
+  ch += '<b>① 前進計算（最早結合点時刻 TE）</b><div class="f">';
+  sorted.forEach(n => {
+    const ins = inn[n];
+    if (!ins.length) { ch += `TE${subs(n)} = 0（開始）<br>`; return; }
+    const terms = ins.map(e => `TE${subs(e.from)}+${e.dur}`);
+    const vals = ins.map(e => TE[e.from] + e.dur);
+    const cls = isCN(n) ? 'c' : '';
+    ch += `<span class="${cls}">TE${subs(n)}</span> = ` +
+      (ins.length > 1 ? `max( ${terms.join(', ')} ) = max( ${vals.join(', ')} ) = ` : `${terms[0]} = `) +
+      `<span class="${cls}">${TE[n]}</span><br>`;
+  });
+  ch += '</div>';
+
+  ch += '<b>② 後退計算（最遅結合点時刻 TL）</b><div class="f">';
+  [...sorted].reverse().forEach(n => {
+    const os = out[n];
+    const cls = isCN(n) ? 'c' : '';
+    if (!os.length) { ch += `<span class="${cls}">TL${subs(n)}</span> = TE${subs(n)} = <span class="${cls}">${TL[n]}</span>（終了：最短完了日数に合わせる）<br>`; return; }
+    const terms = os.map(e => `TL${subs(e.to)}−${e.dur}`);
+    const vals = os.map(e => TL[e.to] - e.dur);
+    ch += `<span class="${cls}">TL${subs(n)}</span> = ` +
+      (os.length > 1 ? `min( ${terms.join(', ')} ) = min( ${vals.join(', ')} ) = ` : `${terms[0]} = `) +
+      `<span class="${cls}">${TL[n]}</span><br>`;
+  });
+  ch += '</div>';
+
+  ch += '<b>③ 作業ごとの余裕</b>' +
+    '<table><tr><th>作業</th><th>結合点</th><th>日数</th><th>最早開始<br>TE(始)</th><th>最早完了<br>TE(始)+日数</th><th>最遅開始<br>TL(終)−日数</th><th>最遅完了<br>TL(終)</th><th>全余裕<br>TF</th><th>自由余裕<br>FF</th></tr>';
+  const rowsData = [...edges].sort((a, b) => num[a.from] - num[b.from] || num[a.to] - num[b.to]);
+  rowsData.forEach(e => {
+    const est = TE[e.from], eft = est + e.dur, lft = TL[e.to], lst = lft - e.dur;
+    const tf = lft - eft, ff = TE[e.to] - eft;
+    const label = e.task ? `${esc(e.task.id)} ${esc(e.task.name)}` : 'ダミー';
+    ch += `<tr class="${e.crit ? 'crit' : ''}"><td class="l">${label}</td><td>${num[e.from]}→${num[e.to]}</td><td>${e.dur}</td><td>${est}</td><td>${eft}</td><td>${lst}</td><td>${lft}</td><td>${tf}</td><td>${ff}</td></tr>`;
+  });
+  ch += '</table>';
+  const nd = edges.filter(e => e.dummy).length;
+  ch += `<p class="note">全余裕＝最遅完了−最早完了、自由余裕＝TE(終点)−最早完了。全余裕が0の作業をつないだものがクリティカルパスです。` +
+    (nd ? `ダミー作業は${nd}本あり、日数0で順序関係だけを表します。` : '') + '</p>';
+  calcEl.innerHTML = ch;
+}
+
+initialData.forEach(d => addRow(d));
+drawPert();
+</script>
+</body>
+</html>

@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>GERT図 作成・解析ツール</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; background: #f8f9fa; color: #333; }
+  h2 { margin-top: 0; }
+  .box { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 15px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
+  th { background: #f1f3f5; }
+  input, select { padding: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+  td input { width: 95%; }
+  button { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+  .btn-add { background: #28a745; color: #fff; }
+  .btn-draw { background: #007bff; color: #fff; }
+  .btn-del { background: #dc3545; color: #fff; padding: 3px 8px; }
+  .btn-sub { background: #6c757d; color: #fff; }
+  #msg { color: #d9534f; font-weight: bold; margin-bottom: 8px; }
+  #legend { font-size: 0.85em; color: #666; margin-bottom: 10px; line-height: 1.6; }
+  #canvas-wrap { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+  .res table { width: auto; min-width: 420px; }
+  .res th, .res td { text-align: right; }
+  .res th:first-child, .res td:first-child { text-align: left; }
+  .res h3 { margin: 12px 0 6px; font-size: 1em; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; font-weight: bold; padding: 4px 0; }
+  .learn p, .learn li { line-height: 1.7; font-size: 0.95em; }
+  .learn code, .calc code { background: #f1f3f5; padding: 1px 5px; border-radius: 3px; }
+  .learn table { width: auto; }
+  .learn th, .learn td { text-align: left; font-size: 0.92em; }
+  .calc .f { font-family: monospace; font-size: 0.9em; line-height: 1.9; }
+  .calc table { width: auto; min-width: 360px; }
+  .calc th, .calc td { text-align: right; font-size: 0.92em; }
+  .calc th:first-child, .calc td:first-child { text-align: left; }
+  #trace { font-family: monospace; font-size: 0.85em; line-height: 1.7; background: #f8f9fa; border: 1px solid #eee; border-radius: 6px; padding: 8px 12px; white-space: pre-wrap; max-height: 320px; overflow: auto; margin-top: 8px; }
+  .note { font-size: 0.85em; color: #666; }
+  .inline { display: inline-flex; gap: 8px; align-items: center; margin-left: 12px; }
+</style>
+</head>
+<body>
+<h2>GERT図 作成・解析ツール</h2>
+
+<div class="box">
+  <b>作業（矢線）</b>
+  <table id="arcTable">
+    <thead>
+      <tr>
+        <th style="width:9%">始点ノード</th>
+        <th style="width:9%">終点ノード</th>
+        <th style="width:30%">作業名</th>
+        <th style="width:12%">確率 p</th>
+        <th style="width:14%">平均時間</th>
+        <th style="width:14%">標準偏差</th>
+        <th style="width:8%">操作</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <button class="btn-add" onclick="addRow()">＋ 行を追加</button>
+
+  <div style="margin-top:12px">
+    <b>ノードの入力論理</b>（入次数が2以上のノードのみ）
+    <table id="nodeTable" style="width:auto;min-width:360px">
+      <thead><tr><th>ノード</th><th>入力論理</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <button class="btn-draw" onclick="drawGert()">▶ 描画・計算</button>
+  <span class="inline">シミュレーション回数
+    <input id="nRuns" type="number" min="100" step="1000" value="20000" style="width:90px">
+  </span>
+  <span class="inline">例題
+    <select id="preset">
+      <option value="0">並行作業(AND)＋手直しループ</option>
+      <option value="1">手直しループのみ(XOR・解析解あり)</option>
+    </select>
+    <button class="btn-sub" onclick="loadPreset(Number(document.getElementById('preset').value))">読み込み</button>
+  </span>
+</div>
+
+<div class="box">
+  <div id="msg"></div>
+  <div id="legend">
+    ノード：上段＝ノードID、下段左＝入力論理（XOR：到着の都度起動／IOR：最初の到着で起動／AND：全矢線の到着後に起動）、下段右＝出力論理（確定：全矢線へ進む／確率：確率pで1本だけ進む）。<br>
+    矢線：作業名・確率p（1未満のとき）・時間（平均、σ＝標準偏差）。時間はシミュレーションでは正規分布（0未満は0）とします。赤枠＝終了ノード、緑枠＝開始ノード。
+  </div>
+  <div id="canvas-wrap"><svg id="svg" width="800" height="300"></svg></div>
+</div>
+
+<div class="box res" id="results"></div>
+
+<div class="box calc" id="calc"></div>
+
+<div class="box learn">
+  <h3 style="margin-top:0">GERTの基礎知識</h3>
+
+  <details open>
+    <summary>1. GERTとは（PERTとの違い）</summary>
+    <p>GERT（Graphical Evaluation and Review Technique）は、PERTを拡張した手法です。PERTでは「すべての作業が必ず1回ずつ実行される」と考えますが、現実には次のようなことが起こります。</p>
+    <ul>
+      <li>試験に<b>不合格</b>なら手直しして<b>やり直す</b>（ループ）</li>
+      <li>結果によって<b>実行する作業が変わる</b>（確率的な分岐）</li>
+      <li>複数の作業の<b>どれか1つ</b>が終われば先へ進める／<b>全部</b>終わるまで待つ（論理の違い）</li>
+    </ul>
+    <p>GERTはこれらを「確率p」と「ノードの論理」で表し、<b>目標に到達する確率</b>と<b>到達までの時間の分布（平均・ばらつき）</b>を求めます。</p>
+  </details>
+
+  <details>
+    <summary>2. 図の読み方</summary>
+    <ul>
+      <li><b>ノード（四角）</b>：上段＝ノードID、下段の左＝入力論理、右＝出力論理。緑枠が開始、赤枠が終了ノードです。</li>
+      <li><b>矢線</b>：作業を表します。作業名、確率p（1未満のとき）、時間（平均と標準偏差σ）を添えます。</li>
+      <li><b>金色の曲線</b>：手前のノードへ戻る矢線（ループ）です。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>3. ノードの論理（入力と出力）</summary>
+    <table>
+      <tr><th>種別</th><th>名称</th><th>動作</th></tr>
+      <tr><td rowspan="3">入力</td><td>XOR（排他的OR）</td><td>入ってくる矢線のうち、<b>到着した1本ごと</b>にノードが起動します（ループの合流点に使います）。</td></tr>
+      <tr><td>IOR（包括的OR）</td><td><b>最初に到着した矢線</b>でノードが起動します。後から着いた分は無視します。</td></tr>
+      <tr><td>AND</td><td><b>すべての矢線が到着してから</b>起動します。起動時刻は一番遅い到着時刻です（PERTの合流と同じ）。</td></tr>
+      <tr><td rowspan="2">出力</td><td>確定（決定論的）</td><td>出る<b>全部の矢線</b>を同時に開始します（並行作業）。</td></tr>
+      <tr><td>確率（確率的）</td><td>確率pに従って<b>1本だけ</b>を選びます（pの合計は1）。</td></tr>
+    </table>
+    <p>このツールでは、出る矢線がすべて p=1 のノードを「確定」、それ以外を「確率」と自動判定します。</p>
+  </details>
+
+  <details>
+    <summary>4. 解析の考え方（ループがあっても解ける理由）</summary>
+    <p>XORと確率分岐だけの網は、各ノードを「状態」、矢線を「状態の遷移」と見る<b>吸収マルコフ連鎖</b>として解けます。ノードiから終了ノードに着く確率をP(i)、着くまでの平均時間をE(i)とすると、</p>
+    <ul>
+      <li><code>P(i) = Σ p × P(次のノード)</code>　（終了ノードでは P＝1）</li>
+      <li><code>E(i) = Σ p × ( 作業の時間 + E(次のノード) )</code>　（終了ノードでは E＝0）</li>
+    </ul>
+    <p>ループがあると、右辺に自分自身に戻る項が現れますが、連立一次方程式として一度に解けます。分散は2乗モーメントで同様に求めます。</p>
+    <p>古典的なGERTでは、同じ内容を<b>W関数</b>（<code>W = p × M(s)</code>、M(s)は時間のモーメント母関数）と<b>メイソンの公式</b>で解きます。次の3つの縮約が基本です。</p>
+    <ul>
+      <li><b>直列</b>：確率は<b>積</b>、時間は<b>和</b>（平均も分散も足し算）。</li>
+      <li><b>並列（XOR合流）</b>：確率は<b>和</b>、時間は確率で重みづけした平均。</li>
+      <li><b>ループ</b>（1周する確率 q）：戻る回数は幾何分布になり、平均の戻り回数は <code>q / (1 − q)</code>。1周の確率が高いほどやり直しが増えます。</li>
+    </ul>
+    <p><b>例：</b>1回の試験の合格率が q＝0.7 なら、試験の回数は平均 <code>1 / 0.7 ≒ 1.43</code> 回、不合格（手直し）は平均 <code>1.43 − 1 ≒ 0.43</code> 回です。所要時間の平均は「試験×1.43＋手直し×0.43＋合格後の作業」で求まります（例題2の解析解 15.71 と一致します）。</p>
+  </details>
+
+  <details>
+    <summary>5. ANDを含むとシミュレーションが必要な理由</summary>
+    <p>ANDは「全部待つ」＝<b>最大値</b>を取る操作です。ところが <code>E[max(X, Y)] ≠ max(E[X], E[Y])</code> で、ばらつきがあると平均の最大値は、平均同士の最大値より<b>大きく</b>なります。例題1では、設計（平均6日）と調達（平均8日）を待つ時間は、8日より少し長い約8.2日になります。</p>
+    <p>PERTは平均だけで計算するため、この「ばらつきによる遅れ」を見落とします。そこでANDやIOR、並行（確定）出力を含む網は、乱数で多数回シミュレーションして分布を求めます。</p>
+  </details>
+
+  <details>
+    <summary>6. 結果の読み方</summary>
+    <ul>
+      <li><b>到達確率</b>：その終了ノードにたどり着く割合。終了ノードが複数あるとき（成功／中止など）の確率の内訳が分かります。</li>
+      <li><b>平均・標準偏差</b>：「そのノードに到達した場合」の所要時間の平均とばらつきです。</li>
+      <li><b>90%点・95%点</b>：その日数までに終わる確率が90%・95%という値です。約束の納期を決める目安になります。</li>
+      <li>平均より、95%点などの<b>上側のすそ</b>の方が重要なことが多く、PERTの単一の値では見えない情報です。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>7. 試してみよう</summary>
+    <ul>
+      <li>例題2で不合格の確率（0.3）を大きくすると、平均時間とばらつきがどう変わるか見てください（pの合計は1にします）。</li>
+      <li>例題1で、ノード4をANDからIORに切り替えると、完了時間が短くなることを確かめてください（早い方だけ待つ）。</li>
+      <li>例題1の設計・調達の標準偏差を大きくして、ANDの待ち合わせで平均がどれだけ延びるか確認してください。</li>
+      <li>「計算の過程」の試行ログを何度か出し、毎回流れが違うこと（ループ回数が変わること）を見てください。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const presets = [
+  { // 並行作業(AND)＋手直しループ
+    nodeIn: { '4': 'AND', '5': 'XOR' },
+    arcs: [
+      ['1', '4', '設計', 1, 6, 1],
+      ['1', '4', '調達', 1, 8, 2],
+      ['4', '5', '試験', 1, 5, 1],
+      ['5', '6', '合格', 0.8, 1, 0],
+      ['5', '7', '不合格・手直し', 0.2, 3, 0.5],
+      ['7', '5', '再試験', 1, 2, 0.5]
+    ]
+  },
+  { // 手直しループのみ
+    nodeIn: { '2': 'XOR' },
+    arcs: [
+      ['1', '2', '設計', 1, 6, 1],
+      ['2', '3', '試験', 1, 4, 1],
+      ['3', '4', '合格', 0.7, 1, 0],
+      ['3', '5', '不合格', 0.3, 2, 0.5],
+      ['5', '2', '手直し', 1, 5, 1]
+    ]
+  }
+];
+
+let nodeIn = {};
+let lastCtx = null;
+
+function showTrace() {
+  const el = document.getElementById('trace');
+  if (!el || !lastCtx) return;
+  const log = [];
+  const r = runOnce(lastCtx, log);
+  if (log.length > 60) log.splice(60, log.length - 60, '…（以降省略）');
+  if (r) log.push(`→ 結果：ノード${r.sink}に ${r.t.toFixed(2)}日 で到達`);
+  el.textContent = log.join('\n');
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function addRow(d = ['', '', '', 1, 1, 0]) {
+  const tbody = document.querySelector('#arcTable tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="a-from" value="${esc(d[0])}" placeholder="1"></td>
+    <td><input class="a-to" value="${esc(d[1])}" placeholder="2"></td>
+    <td><input class="a-name" value="${esc(d[2])}" placeholder="作業名"></td>
+    <td><input class="a-p" type="number" min="0" max="1" step="0.05" value="${esc(d[3])}"></td>
+    <td><input class="a-m" type="number" min="0" step="any" value="${esc(d[4])}"></td>
+    <td><input class="a-sd" type="number" min="0" step="any" value="${esc(d[5])}"></td>
+    <td><button class="btn-del" onclick="this.closest('tr').remove()">削除</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function loadPreset(i) {
+  document.querySelector('#arcTable tbody').innerHTML = '';
+  nodeIn = Object.assign({}, presets[i].nodeIn);
+  presets[i].arcs.forEach(a => addRow(a));
+  drawGert();
+}
+
+function readArcs() {
+  const arcs = [];
+  document.querySelectorAll('#arcTable tbody tr').forEach(r => {
+    const from = r.querySelector('.a-from').value.trim();
+    const to = r.querySelector('.a-to').value.trim();
+    if (!from || !to) return;
+    const pv = r.querySelector('.a-p').value;
+    arcs.push({
+      from, to,
+      name: r.querySelector('.a-name').value.trim(),
+      p: pv === '' ? 1 : Number(pv),
+      m: Math.max(0, Number(r.querySelector('.a-m').value) || 0),
+      sd: Math.max(0, Number(r.querySelector('.a-sd').value) || 0)
+    });
+  });
+  return arcs;
+}
+
+function renderNodeTable(nodes, indeg) {
+  const tb = document.querySelector('#nodeTable tbody');
+  const list = nodes.filter(n => indeg[n] >= 2);
+  tb.innerHTML = list.length ? '' : '<tr><td colspan="2" class="note">該当ノードなし</td></tr>';
+  list.forEach(n => {
+    const cur = nodeIn[n] || 'XOR';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${esc(n)}</td><td><select>
+      ${['XOR', 'IOR', 'AND'].map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v}</option>`).join('')}
+      </select></td>`;
+    tr.querySelector('select').onchange = e => { nodeIn[n] = e.target.value; };
+    tb.appendChild(tr);
+  });
+}
+
+// ---- 解析解（吸収マルコフ連鎖：XORのみ・確率分岐のみの場合） ----
+function solveLinear(A, b) {
+  const n = A.length;
+  const M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) throw new Error('singular');
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+
+function analytic(ctx) {
+  const { nodes, out, start, sinks } = ctx;
+  const sinkSet = new Set(sinks);
+  const inner = nodes.filter(n => !sinkSet.has(n));
+  const idx = {};
+  inner.forEach((n, i) => idx[n] = i);
+  const res = [];
+  for (const s of sinks) {
+    const k = inner.length;
+    const A = inner.map(() => new Array(k).fill(0));
+    inner.forEach((n, i) => {
+      A[i][i] += 1;
+      out[n].forEach(a => { if (!sinkSet.has(a.to)) A[i][idx[a.to]] -= a.p; });
+    });
+    const Pj = n => sinkSet.has(n) ? (n === s ? 1 : 0) : P[idx[n]];
+    const Tj = n => sinkSet.has(n) ? 0 : T[idx[n]];
+    let P, T, S;
+    try {
+      // P: 到達確率
+      const bP = inner.map(n => out[n].reduce((acc, a) => acc + (sinkSet.has(a.to) ? a.p * (a.to === s ? 1 : 0) : 0), 0));
+      P = solveLinear(A, bP);
+      // T: E[時間・1(到達)]
+      const bT = inner.map(n => out[n].reduce((acc, a) => acc + a.p * a.m * Pj(a.to), 0));
+      T = solveLinear(A, bT);
+      // S: E[時間²・1(到達)]
+      const bS = inner.map(n => out[n].reduce((acc, a) => acc + a.p * ((a.sd * a.sd + a.m * a.m) * Pj(a.to) + 2 * a.m * Tj(a.to)), 0));
+      S = solveLinear(A, bS);
+    } catch (e) {
+      return null;
+    }
+    const p = P[idx[start]], t = T[idx[start]], s2 = S[idx[start]];
+    const perNode = inner.map((n, i) => ({ n, P: P[i], E: P[i] > 1e-12 ? T[i] / P[i] : NaN }));
+    if (p < 1e-12) { res.push({ sink: s, p, mean: NaN, sd: NaN, perNode }); continue; }
+    const mean = t / p;
+    res.push({ sink: s, p, mean, sd: Math.sqrt(Math.max(0, s2 / p - mean * mean)), perNode });
+  }
+  return res;
+}
+
+// ---- モンテカルロ・シミュレーション ----
+function randn() {
+  let u = 0, v = 0;
+  while (!u) u = Math.random();
+  v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function runOnce(ctx, log) {
+  const { out, indeg, inType, outType, start } = ctx;
+  const cnt = {}, mx = {}, fired = {};
+  const ev = [];
+  let result = null;
+  const nm = a => a.name || `${a.from}→${a.to}`;
+  const L = (t, m) => { if (log) log.push(`t=${t.toFixed(2).padStart(6)}  ${m}`); };
+  const fire = (n, t) => {
+    if (!out[n].length) { result = { sink: n, t }; L(t, `ノード${n} に到達（終了）`); return; }
+    let chosen;
+    if (outType[n] === 'D') {
+      chosen = out[n];
+      L(t, chosen.length === 1 ? `ノード${n} 起動 → 次の作業を開始` : `ノード${n} 起動 → 出力は確定：全${chosen.length}本の矢線を同時に開始`);
+    } else {
+      const u = Math.random();
+      let acc = 0;
+      chosen = [out[n][out[n].length - 1]];
+      for (const a of out[n]) { acc += a.p; if (u < acc) { chosen = [a]; break; } }
+      L(t, `ノード${n} 起動 → 出力は確率：乱数 ${u.toFixed(3)} で「${nm(chosen[0])}」を選択`);
+    }
+    chosen.forEach(a => {
+      const d = Math.max(0, a.m + a.sd * randn());
+      ev.push({ t: t + d, to: a.to });
+      L(t, `　作業「${nm(a)}」開始：所要 ${d.toFixed(2)}日 → t=${(t + d).toFixed(2)} にノード${a.to}へ`);
+    });
+  };
+  fire(start, 0);
+  let steps = 0;
+  while (ev.length && !result && steps++ < 20000) {
+    let bi = 0;
+    for (let i = 1; i < ev.length; i++) if (ev[i].t < ev[bi].t) bi = i;
+    const e = ev.splice(bi, 1)[0];
+    const n = e.to, it = inType[n];
+    if (it === 'XOR') { if (log && indeg[n] >= 2) L(e.t, `ノード${n} に到着（XOR：到着の都度、起動）`); fire(n, e.t); }
+    else if (it === 'IOR') {
+      if (!fired[n]) { fired[n] = 1; L(e.t, `ノード${n} に最初に到着（IOR：起動）`); fire(n, e.t); }
+      else L(e.t, `ノード${n} に到着（IOR：2番目以降なので無視）`);
+    } else {
+      cnt[n] = (cnt[n] || 0) + 1;
+      mx[n] = Math.max(mx[n] || 0, e.t);
+      L(e.t, `ノード${n} に到着（AND：${cnt[n]}/${indeg[n]}本目）`);
+      if (cnt[n] >= indeg[n]) { const t = mx[n]; cnt[n] = 0; mx[n] = 0; L(t, `ノード${n} 全矢線が揃った → 起動`); fire(n, t); }
+    }
+  }
+  if (!result) L(0, '終了ノードに到達せず（試行打ち切り）');
+  return result;
+}
+
+function simulate(N, ctx) {
+  const data = {};
+  ctx.sinks.forEach(s => data[s] = []);
+  let unfinished = 0;
+  for (let r = 0; r < N; r++) {
+    const res = runOnce(ctx, null);
+    if (res) data[res.sink].push(res.t); else unfinished++;
+  }
+  return { data, unfinished };
+}
+
+function stats(a) {
+  const n = a.length;
+  if (!n) return null;
+  const mean = a.reduce((s, x) => s + x, 0) / n;
+  const sd = Math.sqrt(a.reduce((s, x) => s + (x - mean) ** 2, 0) / n);
+  const s = [...a].sort((x, y) => x - y);
+  const q = p => s[Math.min(n - 1, Math.floor(p * n))];
+  return { n, mean, sd, min: s[0], max: s[n - 1], p50: q(0.5), p90: q(0.9), p95: q(0.95) };
+}
+
+function histogram(a, title) {
+  if (!a.length) return '';
+  const W = 640, H = 190, pl = 40, pr = 15, pt = 22, pb = 32;
+  const mn = Math.min(...a), mx = Math.max(...a);
+  const bins = 30, span = (mx - mn) || 1;
+  const h = new Array(bins).fill(0);
+  a.forEach(x => h[Math.min(bins - 1, Math.floor((x - mn) / span * bins))]++);
+  const hm = Math.max(...h);
+  const bw = (W - pl - pr) / bins;
+  let s = `<svg width="${W}" height="${H}" style="background:#fff;border:1px solid #eee;border-radius:6px">
+    <text x="${pl}" y="14" font-size="12" font-weight="bold">${esc(title)}</text>`;
+  h.forEach((c, i) => {
+    const bh = c / hm * (H - pt - pb);
+    s += `<rect x="${pl + i * bw}" y="${H - pb - bh}" width="${bw - 1}" height="${bh}" fill="#74a9f5"/>`;
+  });
+  const st = stats(a);
+  const xm = pl + (st.mean - mn) / span * (W - pl - pr);
+  s += `<line x1="${pl}" y1="${H - pb}" x2="${W - pr}" y2="${H - pb}" stroke="#888"/>
+    <line x1="${xm}" y1="${pt}" x2="${xm}" y2="${H - pb}" stroke="#dc3545" stroke-dasharray="4,3"/>
+    <text x="${xm}" y="${H - pb + 14}" font-size="11" text-anchor="middle" fill="#dc3545">平均 ${st.mean.toFixed(1)}</text>
+    <text x="${pl}" y="${H - 6}" font-size="11" fill="#555">${mn.toFixed(1)}</text>
+    <text x="${W - pr}" y="${H - 6}" font-size="11" text-anchor="end" fill="#555">${mx.toFixed(1)}</text>
+  </svg>`;
+  return s;
+}
+
+const f1 = x => Number.isFinite(x) ? x.toFixed(2) : '—';
+const fp = x => (x * 100).toFixed(1) + '%';
+
+function drawGert() {
+  const msg = document.getElementById('msg');
+  const svg = document.getElementById('svg');
+  const resEl = document.getElementById('results');
+  const fail = m => { msg.textContent = 'エラー: ' + m; svg.innerHTML = ''; resEl.innerHTML = ''; document.getElementById('calc').innerHTML = ''; };
+  msg.textContent = '';
+
+  const arcs = readArcs();
+  if (!arcs.length) { svg.innerHTML = ''; resEl.innerHTML = ''; return; }
+
+  const nodes = [];
+  arcs.forEach(a => { [a.from, a.to].forEach(n => { if (!nodes.includes(n)) nodes.push(n); }); });
+  const indeg = {}, out = {}, inn = {};
+  nodes.forEach(n => { indeg[n] = 0; out[n] = []; inn[n] = []; });
+  arcs.forEach((a, i) => { a.i = i; indeg[a.to]++; out[a.from].push(a); inn[a.to].push(a); });
+  renderNodeTable(nodes, indeg);
+
+  // ---- 検証 ----
+  for (const a of arcs) {
+    if (a.from === a.to) return fail(`ノード「${a.from}」の自己ループは使えません。`);
+    if (!(a.p >= 0 && a.p <= 1)) return fail(`確率pは0〜1にしてください（${a.from}→${a.to}）。`);
+  }
+  const starts = nodes.filter(n => indeg[n] === 0);
+  if (starts.length !== 1) return fail(`開始ノード（入る矢線が無いノード）はちょうど1つ必要です（現在 ${starts.length} 個）。`);
+  const start = starts[0];
+  const sinks = nodes.filter(n => out[n].length === 0);
+  if (!sinks.length) return fail('終了ノード（出る矢線が無いノード）がありません。');
+
+  const inType = {}, outType = {};
+  nodes.forEach(n => { inType[n] = indeg[n] >= 2 ? (nodeIn[n] || 'XOR') : 'XOR'; });
+  for (const n of nodes) {
+    const o = out[n];
+    if (!o.length) { outType[n] = null; continue; }
+    if (o.every(a => Math.abs(a.p - 1) < 1e-9)) { outType[n] = 'D'; continue; }
+    const sp = o.reduce((s, a) => s + a.p, 0);
+    if (Math.abs(sp - 1) > 1e-6) return fail(`ノード「${n}」から出る確率の合計が ${sp.toFixed(3)} です（1にしてください。全矢線 p=1 なら確定出力になります）。`);
+    outType[n] = 'P';
+  }
+
+  // ---- レイアウト ----
+  const adj = {};
+  nodes.forEach(n => adj[n] = []);
+  arcs.forEach(a => adj[a.from].push(a));
+  const state = {}, post = [], back = new Set();
+  const dfs = n => {
+    state[n] = 1;
+    adj[n].forEach(a => {
+      if (state[a.to] === 1) back.add(a.i);
+      else if (state[a.to] === undefined) dfs(a.to);
+    });
+    state[n] = 2;
+    post.push(n);
+  };
+  dfs(start);
+  if (post.length !== nodes.length) return fail('開始ノードから到達できないノードがあります。');
+  const topo = [...post].reverse();
+  const layer = {};
+  nodes.forEach(n => layer[n] = 0);
+  topo.forEach(n => adj[n].forEach(a => { if (!back.has(a.i)) layer[a.to] = Math.max(layer[a.to], layer[n] + 1); }));
+  const byL = {};
+  nodes.forEach(n => (byL[layer[n]] = byL[layer[n]] || []).push(n));
+  const Ls = Object.keys(byL).map(Number).sort((a, b) => a - b);
+  const row = {};
+  const offs = [0];
+  for (let i = 1; i <= 20; i++) offs.push(-i, i);
+  Ls.forEach(l => {
+    const pref = {};
+    byL[l].forEach(n => {
+      const ps = inn[n].filter(a => !back.has(a.i));
+      pref[n] = ps.length ? ps.reduce((s, a) => s + row[a.from], 0) / ps.length : 0;
+    });
+    const used = new Set();
+    [...byL[l]].sort((a, b) => pref[a] - pref[b]).forEach(n => {
+      const base = Math.round(pref[n]);
+      row[n] = base + offs.find(o => !used.has(base + o));
+      used.add(row[n]);
+    });
+  });
+
+  const BW = 84, BH = 46, gapX = 210, gapY = 140, padX = 50, padTop = 50;
+  const rv = nodes.map(n => row[n]);
+  const minRow = Math.min(...rv), maxRow = Math.max(...rv);
+  const cx = n => padX + BW / 2 + layer[n] * gapX;
+  const cy = n => padTop + BH / 2 + (row[n] - minRow) * gapY;
+  const maxLayer = Ls[Ls.length - 1];
+  let svgW = padX * 2 + BW + maxLayer * gapX;
+  let svgH = padTop * 2 + BH + (maxRow - minRow) * gapY;
+
+  const clip = (x, y, dx, dy) => {
+    const s = Math.min(dx ? (BW / 2 + 3) / Math.abs(dx) : Infinity, dy ? (BH / 2 + 3) / Math.abs(dy) : Infinity);
+    return [x + dx * s, y + dy * s];
+  };
+
+  // 並行矢線のオフセット管理
+  const pairCount = {}, pairIdx = {};
+  arcs.forEach(a => { const k = [a.from, a.to].sort().join('\u0000'); pairCount[k] = (pairCount[k] || 0) + 1; });
+  let backIdx = 0;
+  const halo = 'paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round"';
+  let html = `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+    <marker id="arr-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b8860b"/></marker>
+  </defs>`;
+  let labels = '';
+
+  arcs.forEach(a => {
+    const x1 = cx(a.from), y1 = cy(a.from), x2 = cx(a.to), y2 = cy(a.to);
+    const isBack = back.has(a.i);
+    const k = [a.from, a.to].sort().join('\u0000');
+    const j = pairIdx[k] = (pairIdx[k] === undefined ? 0 : pairIdx[k] + 1);
+    let ctrlX = (x1 + x2) / 2, ctrlY = (y1 + y2) / 2;
+    if (isBack) {
+      ctrlY = Math.max(y1, y2) + BH / 2 + 60 + 34 * backIdx++;
+    } else if (pairCount[k] > 1) {
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+      const off = (j - (pairCount[k] - 1) / 2) * 70;
+      ctrlX += -dy / len * off;
+      ctrlY += dx / len * off;
+    }
+    const [sx, sy] = clip(x1, y1, ctrlX - x1, ctrlY - y1);
+    const [ex, ey] = clip(x2, y2, ctrlX - x2, ctrlY - y2);
+    const color = isBack ? '#b8860b' : '#444';
+    html += `<path d="M${sx},${sy} Q${ctrlX},${ctrlY} ${ex},${ey}" fill="none" stroke="${color}" stroke-width="2" marker-end="url(#${isBack ? 'arr-back' : 'arr'})"/>`;
+
+    const mx = 0.25 * sx + 0.5 * ctrlX + 0.25 * ex, my = 0.25 * sy + 0.5 * ctrlY + 0.25 * ey;
+    const lines = [];
+    if (a.name) lines.push(a.name);
+    if (a.p < 1 - 1e-9) lines.push('p=' + +a.p.toFixed(3));
+    lines.push(`${+a.m.toFixed(2)}日` + (a.sd > 0 ? ` (σ${+a.sd.toFixed(2)})` : ''));
+    lines.forEach((ln, i) => {
+      const y = my - 6 - (lines.length - 1 - i) * 14;
+      labels += `<text x="${mx}" y="${y}" font-size="12" text-anchor="middle" fill="${i === lines.length - 1 ? '#333' : '#111'}" ${i === 0 && a.name ? 'font-weight="bold"' : ''} ${halo}>${esc(ln)}</text>`;
+    });
+    svgH = Math.max(svgH, my + 30, ctrlY + 20);
+  });
+  html += labels;
+
+  nodes.forEach(n => {
+    const x = cx(n) - BW / 2, y = cy(n) - BH / 2;
+    const isStart = n === start, isSink = !out[n].length;
+    const stroke = isStart ? '#28a745' : isSink ? '#dc3545' : '#007bff';
+    const inL = isStart ? '－' : inType[n];
+    const outL = isSink ? '－' : (outType[n] === 'D' ? '確定' : '確率');
+    html += `<g transform="translate(${x},${y})">
+      <rect width="${BW}" height="${BH}" rx="5" fill="#fff" stroke="${stroke}" stroke-width="2.5"/>
+      <line x1="0" y1="22" x2="${BW}" y2="22" stroke="${stroke}"/>
+      <line x1="${BW / 2}" y1="22" x2="${BW / 2}" y2="${BH}" stroke="${stroke}"/>
+      <text x="${BW / 2}" y="16" font-size="14" font-weight="bold" text-anchor="middle">${esc(n)}</text>
+      <text x="${BW / 4}" y="38" font-size="11" text-anchor="middle" fill="#333">${inL}</text>
+      <text x="${BW * 3 / 4}" y="38" font-size="11" text-anchor="middle" fill="#333">${outL}</text>
+    </g>`;
+  });
+
+  svg.setAttribute('width', svgW);
+  svg.setAttribute('height', svgH);
+  svg.innerHTML = html;
+
+  // ---- 計算 ----
+  const ctx = { nodes, out, indeg, inType, outType, start, sinks };
+  const N = Math.max(100, Math.floor(Number(document.getElementById('nRuns').value) || 20000));
+  const canAnalytic = nodes.every(n => inType[n] === 'XOR') && nodes.every(n => out[n].length < 2 || outType[n] === 'P');
+  const an = canAnalytic ? analytic(ctx) : null;
+  const sim = simulate(N, ctx);
+
+  let h = '';
+  if (an) {
+    h += `<h3>解析解（XOR入力・確率出力のみのネットワーク）</h3>
+      <table><tr><th>終了ノード</th><th>到達確率</th><th>平均所要時間</th><th>標準偏差</th></tr>
+      ${an.map(r => `<tr><td>${esc(r.sink)}</td><td>${fp(r.p)}</td><td>${f1(r.mean)}</td><td>${f1(r.sd)}</td></tr>`).join('')}</table>
+      <div class="note">所要時間は「そのノードへ到達した場合」の条件付き平均・標準偏差です。</div>`;
+  } else {
+    h += `<div class="note">AND/IOR入力または確定(並行)出力を含むため、解析解は出さずシミュレーションで評価します。</div>`;
+  }
+  h += `<h3>シミュレーション（${N.toLocaleString()}回）</h3>
+    <table><tr><th>終了ノード</th><th>到達確率</th><th>平均</th><th>標準偏差</th><th>最小</th><th>中央値</th><th>90%点</th><th>95%点</th><th>最大</th></tr>`;
+  sinks.forEach(s => {
+    const st = stats(sim.data[s]);
+    h += st
+      ? `<tr><td>${esc(s)}</td><td>${fp(st.n / N)}</td><td>${f1(st.mean)}</td><td>${f1(st.sd)}</td><td>${f1(st.min)}</td><td>${f1(st.p50)}</td><td>${f1(st.p90)}</td><td>${f1(st.p95)}</td><td>${f1(st.max)}</td></tr>`
+      : `<tr><td>${esc(s)}</td><td>0.0%</td><td colspan="7">到達なし</td></tr>`;
+  });
+  h += '</table>';
+  if (sim.unfinished) h += `<div class="note">終了ノードに到達しなかった試行：${sim.unfinished}回（ANDが揃わない等）</div>`;
+  sinks.forEach(s => { h += histogram(sim.data[s], `ノード${s} 到達時刻の分布`); });
+  resEl.innerHTML = h;
+
+  // ---- 計算の過程（学習用） ----
+  lastCtx = ctx;
+  const calcEl = document.getElementById('calc');
+  const nm = a => a.name || `${a.from}→${a.to}`;
+  const sinkSet = new Set(sinks);
+  let ch = '<h3 style="margin-top:0">計算の過程（上の入力データでの実際の計算）</h3>';
+  const kinds = [];
+  nodes.forEach(n => { if (indeg[n] >= 2) kinds.push(`ノード${esc(n)}：入力 ${inType[n]}`); });
+  nodes.forEach(n => { if (out[n].length >= 2) kinds.push(`ノード${esc(n)}：出力 ${outType[n] === 'D' ? '確定（並行）' : '確率（排他）'}`); });
+  ch += `<p class="note">合流・分岐のあるノード：${kinds.length ? kinds.join('／') : 'なし'}</p>`;
+
+  if (an) {
+    ch += '<b>① 解析方法：連立方程式を立てて解く</b>' +
+      '<p class="note">すべてのノードが「XOR入力＋確率出力」なので、各ノードの方程式を連立して解けます（終了ノードは P＝1・E＝0）。</p>';
+    const inner = nodes.filter(n => !sinkSet.has(n));
+    if (sinks.length === 1) {
+      const s0 = sinks[0];
+      ch += `<div class="f"><b>到達確率 P(i)</b>（ノードiから終了ノード${esc(s0)}に着く確率）<br>`;
+      inner.forEach(n => {
+        const terms = out[n].map(a => (sinkSet.has(a.to) ? `${+a.p.toFixed(3)}` : `${+a.p.toFixed(3)}×P(${a.to})`));
+        ch += `P(${esc(n)}) = ${terms.join(' + ')}<br>`;
+      });
+      ch += '<br><b>平均所要時間 E(i)</b>（ノードiから終了ノードまで）<br>';
+      inner.forEach(n => {
+        const terms = out[n].map(a => {
+          const inside = sinkSet.has(a.to) ? `${+a.m.toFixed(2)}` : `${+a.m.toFixed(2)}+E(${a.to})`;
+          return Math.abs(a.p - 1) < 1e-9 ? `(${inside})` : `${+a.p.toFixed(3)}×(${inside})`;
+        });
+        ch += `E(${esc(n)}) = ${terms.join(' + ')}<br>`;
+      });
+      ch += '</div>';
+    } else {
+      sinks.forEach(s => {
+        ch += `<div class="f"><b>到達確率 P(i)</b>（ノードiから終了ノード${esc(s)}に着く確率）<br>`;
+        inner.forEach(n => {
+          const terms = out[n].filter(a => !sinkSet.has(a.to) || a.to === s)
+            .map(a => (sinkSet.has(a.to) ? `${+a.p.toFixed(3)}` : `${+a.p.toFixed(3)}×P(${a.to})`));
+          ch += `P(${esc(n)}) = ${terms.length ? terms.join(' + ') : '0'}<br>`;
+        });
+        ch += '</div>';
+      });
+      ch += '<p class="note">時間の平均・分散も、同じ係数の連立方程式で（時間の1次・2次モーメントとして）求めます。</p>';
+    }
+    ch += '<b>② 連立方程式の解</b>' +
+      '<p class="note">自分自身に戻る（ループの）項があっても、連立方程式なので一度に解けます。</p>';
+    an.forEach(r => {
+      ch += `<table><tr><th>終了ノード${esc(r.sink)}への</th><th>到達確率 P</th><th>平均所要時間 E</th></tr>` +
+        r.perNode.map(x => `<tr><td>ノード${esc(x.n)} から</td><td>${fp(x.P)}</td><td>${f1(x.E)}</td></tr>`).join('') + '</table>';
+    });
+    ch += `<p class="note">開始ノード${esc(start)}の値が、上の「解析解」の表の値になります。</p>`;
+  } else {
+    const reasons = [];
+    nodes.forEach(n => {
+      if (inType[n] !== 'XOR') reasons.push(`ノード${esc(n)}が${inType[n]}入力`);
+      if (out[n].length >= 2 && outType[n] === 'D') reasons.push(`ノード${esc(n)}が確定（並行）出力`);
+    });
+    ch += '<b>① 解析方法：シミュレーション</b>' +
+      `<p class="note">${reasons.join('、')}のため、平均の足し算・確率の掛け算だけでは解けません（待ち合わせは最大値の計算になるため）。そこで乱数で試行を何度も繰り返し、結果の割合と分布から確率と時間を求めます。</p>`;
+  }
+
+  ch += '<b>' + (an ? '③' : '②') + ' 1回の試行の流れ（シミュレーションの仕組み）</b>' +
+    '<p class="note">各ノードで「確率でどの矢線を選ぶか」「作業時間を乱数で何日にするか」を決めながら、時刻の早い順に進めます。上の結果は、これを多数回繰り返した集計です。</p>' +
+    '<button class="btn-sub" onclick="showTrace()">もう1回試行する</button><div id="trace"></div>';
+  calcEl.innerHTML = ch;
+  showTrace();
+}
+
+loadPreset(0);
+</script>
+</body>
+</html>

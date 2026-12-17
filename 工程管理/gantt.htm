@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ガントチャート 作成ツール</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; background: #f8f9fa; color: #333; }
+  h2 { margin-top: 0; }
+  .box { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 15px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
+  th { background: #f1f3f5; }
+  input, select, textarea { padding: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
+  td input { width: 95%; }
+  button { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+  .btn-add { background: #28a745; color: #fff; }
+  .btn-draw { background: #007bff; color: #fff; }
+  .btn-del { background: #dc3545; color: #fff; padding: 3px 8px; }
+  .btn-sub { background: #6c757d; color: #fff; }
+  #msg { color: #d9534f; font-weight: bold; margin-bottom: 8px; }
+  #summary { font-weight: bold; color: #d9534f; margin-bottom: 6px; }
+  #legend { font-size: 0.85em; color: #666; margin-bottom: 10px; line-height: 1.6; }
+  #canvas-wrap { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 12px; }
+  .opts label { display: inline-flex; gap: 6px; align-items: center; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; font-weight: bold; padding: 4px 0; }
+  .learn p, .learn li { line-height: 1.7; font-size: 0.95em; }
+  .learn code, .calc code { background: #f1f3f5; padding: 1px 5px; border-radius: 3px; }
+  .learn table { width: auto; }
+  .learn th, .learn td { font-size: 0.92em; }
+  .calc table { width: auto; min-width: 560px; }
+  .calc th, .calc td { font-size: 0.9em; text-align: center; }
+  .calc td.l, .calc th.l { text-align: left; }
+  .calc tr.crit td { color: #dc3545; font-weight: bold; }
+  .calc .warn { color: #d9534f; font-weight: bold; }
+  .calc .ok { color: #28a745; font-weight: bold; }
+  .note { font-size: 0.85em; color: #666; }
+  .inline { display: inline-flex; gap: 8px; align-items: center; margin-left: 12px; }
+</style>
+</head>
+<body>
+<h2>ガントチャート 作成ツール</h2>
+
+<div class="box">
+  <div class="opts">
+    <label>開始日 <input id="startDate" type="date"></label>
+    <label><input id="skipWeekend" type="checkbox" checked> 土日を休みにする</label>
+    <label>追加の休日 <input id="holidays" placeholder="例: 2027-01-01, 2027-01-11" style="width:260px"></label>
+  </div>
+  <table id="taskTable">
+    <thead>
+      <tr>
+        <th style="width:7%">ID</th>
+        <th style="width:27%">作業名</th>
+        <th style="width:10%">所要日数<br>（営業日）</th>
+        <th style="width:20%">先行作業ID<br>（カンマ区切り）</th>
+        <th style="width:14%">担当</th>
+        <th style="width:10%">進捗 %</th>
+        <th style="width:8%">操作</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <button class="btn-add" onclick="addRow()">＋ 行を追加</button>
+  <button class="btn-draw" onclick="drawGantt()">▶ ガントチャートを描画</button>
+  <span class="inline">例題
+    <select id="preset">
+      <option value="0">アプリ開発（進捗あり）</option>
+      <option value="1">イベント準備（担当の重複あり）</option>
+    </select>
+    <button class="btn-sub" onclick="loadPreset(Number(document.getElementById('preset').value))">読み込み</button>
+  </span>
+  <div class="note" style="margin-top:8px">所要日数0の作業はマイルストーン（節目）になります。日数は営業日で数え、祝日は「追加の休日」に入れてください。</div>
+</div>
+
+<div class="box">
+  <div id="msg"></div>
+  <div id="summary"></div>
+  <div id="legend">
+    青い横棒＝作業（濃い部分＝実績の進捗、左の数字＝進捗%）／赤＝クリティカルな作業（遅れると全体が遅れる）／薄い水色の枠＝余裕（遅れても許される範囲）／◆＝マイルストーン／灰色の矢印＝先行関係（赤＝余裕なしで連続）／赤い点線＝今日／灰色の列＝休日
+  </div>
+  <div id="canvas-wrap"><svg id="svg" width="800" height="300"></svg></div>
+</div>
+
+<div class="box calc" id="calc"></div>
+
+<div class="box learn">
+  <h3 style="margin-top:0">ガントチャートの基礎知識</h3>
+
+  <details open>
+    <summary>1. ガントチャートとは</summary>
+    <p>ガントチャートは、<b>作業ごとの期間を、日付に沿った横棒で表す</b>図です。20世紀初めにヘンリー・ガントが考案しました。「いつ始まり、いつ終わるか」「いま計画に対してどこまで進んでいるか」が一目で分かるので、日程の共有や進捗管理に広く使われています。</p>
+  </details>
+
+  <details>
+    <summary>2. PERTとの違いと使い分け</summary>
+    <table>
+      <tr><th></th><th>PERT（アロー・ダイアグラム）</th><th>ガントチャート</th></tr>
+      <tr><td>強み</td><td>作業の順序関係、クリティカルパス、余裕の分析</td><td>日付との対応、進捗、担当者の見える化</td></tr>
+      <tr><td>弱み</td><td>日付や進捗が読み取りにくい</td><td>作業の依存関係が見えにくい（矢印を足して補う）</td></tr>
+      <tr><td>用途</td><td>計画の立案・検討</td><td>計画の共有・実行中の管理</td></tr>
+    </table>
+    <p>実務では<b>PERTで日程を計算し、結果をガントチャートで管理する</b>のが定番です。このツールも、先行関係から最早開始日を計算して横棒に並べています。</p>
+  </details>
+
+  <details>
+    <summary>3. 図の読み方</summary>
+    <ul>
+      <li><b>横棒</b>：作業の期間。左端が開始、右端が終了です（最早開始日で並べています）。</li>
+      <li><b>棒の濃い部分</b>：実績の進捗。入力した進捗%の分だけ塗ります。</li>
+      <li><b>赤い棒</b>：クリティカルな作業。余裕が0で、遅れるとそのまま全体の遅れになります。</li>
+      <li><b>棒の右の薄い水色の枠</b>：余裕。この範囲内なら、遅れても全体の完了日は変わりません。</li>
+      <li><b>◆</b>：マイルストーン（日数0の節目。「リリース」「承認」など）。</li>
+      <li><b>矢印</b>：先行関係（前の作業が終わってから次を始める）。</li>
+      <li><b>灰色の列</b>：休日。休日は日数に数えず、棒が休日をまたぎます。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>4. 作り方の手順</summary>
+    <ol>
+      <li><b>作業を洗い出す</b>：成果物ごとに、1〜数日で終わる大きさまで分解します。</li>
+      <li><b>日数を見積もる</b>：作業量を担当者の稼働日数にします。</li>
+      <li><b>先行関係を決める</b>：「この作業が終わらないと始められない」関係を書きます。</li>
+      <li><b>日程を計算する</b>：先行作業がすべて終わる日が、その作業の最早開始日です（PERTの前進計算と同じ）。</li>
+      <li><b>余裕を確認する</b>：全体の完了日から逆算して、遅れてよい範囲（全余裕）を求めます（後退計算）。</li>
+      <li><b>担当を割り当てる</b>：同じ人の作業が重なっていないか確認します。</li>
+      <li><b>実行しながら進捗を更新する</b>：計画と実績の差を見て、早めに手を打ちます。</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>5. 余裕と遅れの考え方</summary>
+    <ul>
+      <li><b>全余裕（TF）</b>：その作業を最も遅く始めても全体が遅れない日数。薄い水色の枠の長さにあたります。</li>
+      <li>余裕が0の作業は<b>クリティカル</b>。1日の遅れが完了日の遅れになるので、最優先で見守ります。</li>
+      <li>余裕のある作業でも、余裕を使い切るとクリティカルになります。余裕は同じ経路の作業で<b>共有</b>されます。</li>
+      <li>完了日を早めたいときは、<b>クリティカルな作業</b>を短縮します。余裕のある作業を急いでも、全体は早まりません。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>6. 進捗管理の見方</summary>
+    <p>「計画の進捗」と「実績の進捗」を比べます。</p>
+    <ul>
+      <li><b>計画の進捗</b>：今日の時点で、計画どおりなら何%終わっているか（日数で按分）。</li>
+      <li><b>実績の進捗</b>：実際に入力した進捗%。</li>
+      <li>実績 ＜ 計画 なら<b>遅れ</b>です。特にクリティカルな作業の遅れは、全体に影響します。</li>
+      <li>進捗%は「やった量」で判断します。「頑張っている」「あと少し」といった主観で入れないようにします。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>7. 日程を縮める工夫</summary>
+    <ul>
+      <li><b>クラッシング</b>：クリティカルな作業に人や時間を追加して短くする（費用が増えます）。</li>
+      <li><b>ファスト・トラッキング</b>：直列の作業を並行にする（手戻りのリスクが増えます）。</li>
+      <li>短縮すると別の経路がクリティカルになるので、そのたびに再計算して確認します。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>8. 限界と注意</summary>
+    <ul>
+      <li>このツールは<b>人手の制約を考えずに</b>日程を計算します。担当が重なるときは「計画の点検」に警告を出しますので、日程か担当を調整してください。</li>
+      <li>日数の見積もりが外れると、すべてが動きます。見積もりには、バッファ（予備日数）を含めるか、別に持つ方法があります。</li>
+      <li>見積もりに不確実性が大きいときは、PERTの三点見積もりや、GERTのシミュレーションが役に立ちます。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>9. 試してみよう</summary>
+    <ul>
+      <li>クリティカルな作業（赤）の日数を増やして、完了日がどう変わるか見てください。</li>
+      <li>余裕のある作業の日数を、余裕の範囲内で増やしても、完了日が変わらないことを確かめてください。</li>
+      <li>進捗%を変えて、「計画の点検」の遅れ判定がどう変わるか見てください。</li>
+      <li>例題2で、担当の重複の警告が出ます。先行作業を追加して、重複を解消してみてください。</li>
+      <li>「追加の休日」に日付を入れて、棒が休日をまたぐのを確認してください。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const DOW = '日月火水木金土';
+const pad2 = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const fmt = d => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const parseYmd = s => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s.trim()); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+const today0 = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+
+const presets = [
+  { shift: -8, tasks: [
+    ['A', '要件定義', 3, '', '田中', 100],
+    ['B', '画面設計', 4, 'A', '佐藤', 75],
+    ['C', 'DB設計', 5, 'A', '鈴木', 60],
+    ['D', 'フロント実装', 6, 'B', '佐藤', 0],
+    ['E', 'バックエンド実装', 7, 'C', '鈴木', 0],
+    ['F', '結合テスト', 3, 'D, E', '田中', 0],
+    ['G', 'リリース', 0, 'F', '', 0]
+  ] },
+  { shift: -3, tasks: [
+    ['A', '会場の予約', 2, '', '山田', 100],
+    ['B', '出演者の依頼', 3, '', '山田', 50],
+    ['C', 'チラシ作成', 4, 'A', '高橋', 25],
+    ['D', 'チラシ配布', 5, 'C', '高橋', 0],
+    ['E', '音響・照明の手配', 3, 'A, B', '山田', 0],
+    ['F', '最終リハーサル', 1, 'D, E', '', 0],
+    ['G', '開催', 0, 'F', '', 0]
+  ] }
+];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function addRow(d = ['', '', 1, '', '', 0]) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="t-id" value="${esc(d[0])}" placeholder="A"></td>
+    <td><input class="t-name" value="${esc(d[1])}" placeholder="作業名"></td>
+    <td><input class="t-dur" type="number" min="0" step="1" value="${esc(d[2])}"></td>
+    <td><input class="t-pred" value="${esc(d[3])}" placeholder="例: A, B"></td>
+    <td><input class="t-who" value="${esc(d[4])}" placeholder="担当"></td>
+    <td><input class="t-pct" type="number" min="0" max="100" step="5" value="${esc(d[5])}"></td>
+    <td><button class="btn-del" onclick="this.closest('tr').remove()">削除</button></td>`;
+  document.querySelector('#taskTable tbody').appendChild(tr);
+}
+
+function loadPreset(i) {
+  document.querySelector('#taskTable tbody').innerHTML = '';
+  presets[i].tasks.forEach(addRow);
+  document.getElementById('startDate').value = ymd(addDays(today0(), presets[i].shift));
+  document.getElementById('holidays').value = '';
+  document.getElementById('skipWeekend').checked = true;
+  drawGantt();
+}
+
+function drawGantt() {
+  const msg = document.getElementById('msg'), sum = document.getElementById('summary');
+  const svg = document.getElementById('svg'), calc = document.getElementById('calc');
+  const fail = m => { msg.textContent = 'エラー: ' + m; sum.textContent = ''; svg.innerHTML = ''; calc.innerHTML = ''; };
+  msg.textContent = '';
+
+  // ---- 入力 ----
+  const T = {}, ids = [];
+  for (const r of document.querySelectorAll('#taskTable tbody tr')) {
+    const id = r.querySelector('.t-id').value.trim();
+    if (!id) continue;
+    if (T[id]) return fail(`ID「${id}」が重複しています。`);
+    T[id] = {
+      id,
+      name: r.querySelector('.t-name').value.trim() || id,
+      dur: Math.max(0, Math.round(Number(r.querySelector('.t-dur').value) || 0)),
+      pred: [...new Set(r.querySelector('.t-pred').value.split(/[,、，]/).map(s => s.trim()).filter(Boolean))],
+      who: r.querySelector('.t-who').value.trim(),
+      pct: Math.min(100, Math.max(0, Number(r.querySelector('.t-pct').value) || 0)),
+      order: ids.length, succ: []
+    };
+    ids.push(id);
+  }
+  if (!ids.length) { sum.textContent = ''; svg.innerHTML = ''; calc.innerHTML = ''; return; }
+  for (const id of ids) for (const p of T[id].pred) {
+    if (!T[p]) return fail(`作業「${id}」の先行作業「${p}」が存在しません。`);
+    if (p === id) return fail(`作業「${id}」が自分自身を先行作業にしています。`);
+    T[p].succ.push(id);
+  }
+  const startIn = parseYmd(document.getElementById('startDate').value);
+  if (!startIn) return fail('開始日を入力してください。');
+  const skipWk = document.getElementById('skipWeekend').checked;
+  const hol = new Set();
+  for (const s of document.getElementById('holidays').value.split(/[,、，\s]+/).filter(Boolean)) {
+    const d = parseYmd(s);
+    if (!d) return fail(`休日「${s}」の形式が正しくありません（例: 2027-01-01）。`);
+    hol.add(ymd(d));
+  }
+
+  // ---- トポロジカルソート（循環チェック）＋前進・後退計算 ----
+  const indeg = {};
+  ids.forEach(id => indeg[id] = T[id].pred.length);
+  const q = ids.filter(id => indeg[id] === 0);
+  const topo = [];
+  while (q.length) {
+    const id = q.shift();
+    topo.push(id);
+    T[id].succ.forEach(s => { if (--indeg[s] === 0) q.push(s); });
+  }
+  if (topo.length !== ids.length) return fail('先行作業に循環参照があります。');
+  topo.forEach((id, i) => T[id].topo = i);
+
+  let total = 0;
+  topo.forEach(id => {
+    const t = T[id];
+    t.es = Math.max(0, ...t.pred.map(p => T[p].ef));
+    t.ef = t.es + t.dur;
+    total = Math.max(total, t.ef);
+  });
+  [...topo].reverse().forEach(id => {
+    const t = T[id];
+    t.lf = t.succ.length ? Math.min(...t.succ.map(s => T[s].ls)) : total;
+    t.ls = t.lf - t.dur;
+    t.tf = t.ls - t.es;
+    t.crit = t.tf === 0;
+  });
+
+  // ---- カレンダー（営業日 → 暦日） ----
+  const isWork = d => !(skipWk && (d.getDay() === 0 || d.getDay() === 6)) && !hol.has(ymd(d));
+  const D0 = startIn;
+  const wo = [];
+  for (let o = 0; wo.length < total + 2 && o < 5000; o++) if (isWork(addDays(D0, o))) wo.push(o);
+  if (wo.length < total + 2) return fail('営業日が足りません（休日の指定を確認してください）。');
+  const dateAt = o => addDays(D0, o);
+
+  const tasks = ids.map(id => T[id]).sort((a, b) => a.es - b.es || a.topo - b.topo);
+  tasks.forEach((t, i) => t.row = i);
+  tasks.forEach(t => {
+    if (t.dur > 0) {
+      t.sOff = wo[t.es]; t.eOff = wo[t.ef - 1] + 1;
+      t.fOff = wo[t.lf - 1] + 1; // 余裕の終端（暦日）
+      t.sDate = dateAt(wo[t.es]); t.eDate = dateAt(wo[t.ef - 1]);
+      t.lDate = dateAt(wo[t.lf - 1]);
+    } else {
+      const m = t.es > 0 ? wo[t.es - 1] + 1 : wo[0];
+      t.sOff = t.eOff = m; t.fOff = m;
+      t.sDate = t.eDate = t.es > 0 ? dateAt(wo[t.es - 1]) : dateAt(wo[0]);
+      t.lDate = t.lf > 0 ? dateAt(wo[t.lf - 1]) : dateAt(wo[0]);
+    }
+  });
+  const endDate = total > 0 ? dateAt(wo[total - 1]) : dateAt(wo[0]);
+  const rangeEnd = Math.max(1, ...tasks.map(t => Math.max(t.eOff, t.fOff)));
+  const R = rangeEnd + 4;
+
+  // 今日
+  const tNow = today0();
+  const todayOff = Math.round((tNow - D0) / 86400000);
+  let workDone = 0;
+  for (let k = 0; k < wo.length && wo[k] < todayOff; k++) workDone++;
+  tasks.forEach(t => { t.plan = t.dur > 0 ? Math.min(1, Math.max(0, (workDone - t.es) / t.dur)) : (workDone >= t.es ? 1 : 0); });
+
+  // クリティカルパス（列挙）
+  const critNames = tasks.filter(t => t.crit && t.dur > 0).map(t => t.id);
+  sum.textContent = `完了予定: ${fmt(endDate)}（${total}営業日） ｜ クリティカルな作業: ${critNames.join(' → ') || 'なし'}`;
+
+  // ---- 描画 ----
+  const labelW = 240, cw = 22, rowH = 32, top = 60, barH = 16;
+  const W = labelW + R * cw + 20, H = top + tasks.length * rowH + 14;
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+  const X = o => labelW + o * cw;
+  let h = `<defs>
+    <marker id="a-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#777"/></marker>
+    <marker id="a-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc3545"/></marker>
+  </defs>`;
+
+  // 休日の列
+  for (let o = 0; o < R; o++) {
+    const d = dateAt(o);
+    if (!isWork(d)) h += `<rect x="${X(o)}" y="${top - 18}" width="${cw}" height="${tasks.length * rowH + 18}" fill="${hol.has(ymd(d)) ? '#fde8ec' : '#f1f1f1'}"/>`;
+  }
+  // 行の区切り
+  tasks.forEach((t, i) => {
+    h += `<line x1="0" y1="${top + i * rowH}" x2="${W}" y2="${top + i * rowH}" stroke="#eee"/>`;
+  });
+  h += `<line x1="0" y1="${top + tasks.length * rowH}" x2="${W}" y2="${top + tasks.length * rowH}" stroke="#ddd"/>`;
+  // ヘッダー
+  for (let o = 0; o < R; o++) {
+    const d = dateAt(o), x = X(o);
+    if (o === 0 || d.getDate() === 1) {
+      h += `<text x="${x + 3}" y="14" font-size="11" font-weight="bold" fill="#555">${d.getFullYear()}/${d.getMonth() + 1}</text>`;
+      h += `<line x1="${x}" y1="0" x2="${x}" y2="${top + tasks.length * rowH}" stroke="#bbb"/>`;
+    }
+    const wk = d.getDay();
+    h += `<text x="${x + cw / 2}" y="${top - 22}" font-size="10" text-anchor="middle" fill="#555">${d.getDate()}</text>
+      <text x="${x + cw / 2}" y="${top - 8}" font-size="10" text-anchor="middle" fill="${wk === 0 ? '#dc3545' : wk === 6 ? '#007bff' : '#888'}">${DOW[wk]}</text>`;
+    h += `<line x1="${x}" y1="${top - 18}" x2="${x}" y2="${top + tasks.length * rowH}" stroke="#f0f0f0"/>`;
+  }
+  h += `<line x1="0" y1="${top - 18}" x2="${W}" y2="${top - 18}" stroke="#ccc"/>`;
+
+  // 行ラベル
+  tasks.forEach((t, i) => {
+    const y = top + i * rowH + rowH / 2 + 4;
+    const nm = t.name.length > 12 ? t.name.slice(0, 11) + '…' : t.name;
+    h += `<text x="8" y="${y}" font-size="12" fill="${t.crit ? '#dc3545' : '#222'}" font-weight="${t.crit ? 'bold' : 'normal'}">${esc(t.id)}　${esc(nm)}</text>`;
+    h += `<text x="${labelW - 8}" y="${y}" font-size="10" text-anchor="end" fill="#888">${t.who ? esc(t.who) + '　' : ''}${t.dur > 0 ? t.pct + '%' : ''}</text>`;
+  });
+  h += `<line x1="${labelW}" y1="0" x2="${labelW}" y2="${top + tasks.length * rowH}" stroke="#bbb"/>`;
+
+  // 先行関係の矢印
+  let arrows = '';
+  tasks.forEach(t => {
+    t.pred.forEach(pid => {
+      const p = T[pid];
+      const x1 = X(p.eOff), y1 = top + p.row * rowH + rowH / 2;
+      const x2 = X(t.sOff), y2 = top + t.row * rowH + rowH / 2;
+      const tight = p.crit && t.crit && p.ef === t.es;
+      const c = tight ? '#dc3545' : '#777', mk = tight ? 'a-c' : 'a-n';
+      let d;
+      if (x2 >= x1 + 8) d = `M${x1},${y1} H${x1 + 6} V${y2} H${x2 - (p.dur === 0 ? 4 : 0)}`;
+      else {
+        const ym = y1 + (y2 > y1 ? rowH / 2 : -rowH / 2);
+        d = `M${x1},${y1} H${x1 + 6} V${ym} H${x2 - 6} V${y2} H${x2 - 1}`;
+      }
+      arrows += `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.3" marker-end="url(#${mk})"/>`;
+    });
+  });
+
+  // 棒
+  let bars = '';
+  tasks.forEach((t, i) => {
+    const cy = top + i * rowH + rowH / 2, by = cy - barH / 2;
+    const base = t.crit ? '#dc3545' : '#4a90d9', dark = t.crit ? '#9c1c28' : '#1f5fa8';
+    if (t.dur === 0) {
+      const x = X(t.sOff);
+      bars += `<path d="M${x},${cy - 9} L${x + 9},${cy} L${x},${cy + 9} L${x - 9},${cy} Z" fill="${t.crit ? '#dc3545' : '#6c757d'}" stroke="#fff"/>`;
+      bars += `<text x="${x + 14}" y="${cy + 4}" font-size="11" fill="#555">${fmt(t.sDate)}</text>`;
+      return;
+    }
+    const x = X(t.sOff), w = (t.eOff - t.sOff) * cw;
+    if (t.tf > 0) {
+      bars += `<rect x="${X(t.eOff)}" y="${by + 2}" width="${(t.fOff - t.eOff) * cw}" height="${barH - 4}" fill="#e3f0ff" stroke="#9cc4f0" stroke-dasharray="3,2"/>`;
+    }
+    bars += `<rect x="${x}" y="${by}" width="${w}" height="${barH}" rx="3" fill="${base}" opacity="0.55"/>`;
+    if (t.pct > 0) bars += `<rect x="${x}" y="${by}" width="${w * t.pct / 100}" height="${barH}" rx="3" fill="${dark}"/>`;
+    bars += `<rect x="${x}" y="${by}" width="${w}" height="${barH}" rx="3" fill="none" stroke="${dark}" stroke-width="1.2"/>`;
+  });
+  h += arrows + bars;
+
+  // 今日の線
+  if (todayOff >= 0 && todayOff < R) {
+    const x = X(todayOff) + cw / 2;
+    h += `<line x1="${x}" y1="${top - 18}" x2="${x}" y2="${top + tasks.length * rowH}" stroke="#dc3545" stroke-width="1.8" stroke-dasharray="5,3"/>
+      <text x="${x}" y="${top + tasks.length * rowH + 11}" font-size="10" font-weight="bold" text-anchor="middle" fill="#dc3545">今日</text>`;
+  }
+  svg.innerHTML = h;
+  svg.setAttribute('height', H + 6);
+
+  // ---- 計画の点検（学習用） ----
+  let ch = '<h3 style="margin-top:0">計画の点検（入力データから自動で整理）</h3>';
+  ch += `<p>開始日 ${fmt(D0)} ／ 完了予定日 <b>${fmt(endDate)}</b> ／ 工期 ${total}営業日（休日を除く）</p>`;
+
+  const sumDur = tasks.reduce((s, t) => s + t.dur, 0);
+  const started = todayOff >= 0;
+  if (sumDur > 0 && started) {
+    const planAll = tasks.reduce((s, t) => s + t.dur * t.plan, 0) / sumDur * 100;
+    const actAll = tasks.reduce((s, t) => s + t.dur * t.pct / 100, 0) / sumDur * 100;
+    const diff = actAll - planAll;
+    ch += `<p>今日（${fmt(tNow)}）時点：計画の進捗 <b>${planAll.toFixed(0)}%</b> ／ 実績の進捗 <b>${actAll.toFixed(0)}%</b> → ` +
+      (diff < -0.5 ? `<span class="warn">全体で ${(-diff).toFixed(0)} ポイントの遅れ</span>` : '<span class="ok">計画どおり、または前倒し</span>') +
+      '</p><p class="note">全体の進捗は、各作業の進捗を日数で重みづけした値です。</p>';
+  } else if (!started) {
+    ch += '<p class="note">開始日がまだ先なので、進捗の比較は行いません。</p>';
+  }
+
+  ch += '<table><tr><th class="l">作業</th><th>担当</th><th>日数</th><th>開始予定</th><th>終了予定</th><th>全余裕</th><th>遅くとも終える日<br>（最遅終了日）</th><th>計画/実績</th><th>状況</th></tr>';
+  tasks.forEach(t => {
+    let st;
+    if (t.pct >= 100) st = '<span class="ok">完了</span>';
+    else if (!started) st = '－';
+    else if (t.pct < t.plan * 100 - 0.5) st = `<span class="warn">遅れ</span>`;
+    else if (t.plan === 0 && t.pct === 0) st = '未着手（予定どおり）';
+    else st = '<span class="ok">順調</span>';
+    ch += `<tr class="${t.crit ? 'crit' : ''}"><td class="l">${esc(t.id)} ${esc(t.name)}${t.dur === 0 ? '（◆）' : ''}</td><td>${esc(t.who) || '－'}</td><td>${t.dur}</td>` +
+      `<td>${fmt(t.sDate)}</td><td>${fmt(t.eDate)}</td><td>${t.tf}日</td><td>${fmt(t.lDate)}</td>` +
+      `<td>${started ? Math.round(t.plan * 100) + '% / ' : '－ / '}${t.pct}%</td><td>${st}</td></tr>`;
+  });
+  ch += '</table>';
+  ch += '<p class="note">赤字＝クリティカル（全余裕0）。全余裕＝最遅開始−最早開始（営業日）。最遅終了日を過ぎると、全体の完了日が延びます。</p>';
+
+  // 担当の重複
+  const byWho = {};
+  tasks.filter(t => t.who && t.dur > 0).forEach(t => (byWho[t.who] = byWho[t.who] || []).push(t));
+  const conflicts = [];
+  Object.keys(byWho).forEach(w => {
+    const a = byWho[w];
+    for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+      if (a[i].es < a[j].ef && a[j].es < a[i].ef) conflicts.push(`${esc(w)}さん：「${esc(a[i].name)}」（${fmt(a[i].sDate)}〜${fmt(a[i].eDate)}）と「${esc(a[j].name)}」（${fmt(a[j].sDate)}〜${fmt(a[j].eDate)}）が同時期`);
+    }
+  });
+  ch += conflicts.length
+    ? '<p class="warn">⚠ 担当の重複（資源の競合）</p><ul>' + conflicts.map(c => `<li>${c}</li>`).join('') + '</ul><p class="note">同じ人が同時に2つの作業はできません。日程をずらす（先行関係を足す）か、担当を変えてください。ずらす場合、余裕の少ない作業を優先します。</p>'
+    : '<p class="ok">✔ 担当の重複はありません。</p>';
+  calc.innerHTML = ch;
+}
+
+loadPreset(0);
+</script>
+</body>
+</html>

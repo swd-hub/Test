@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>PDPC図（過程決定計画図）作成ツール</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; background: #f8f9fa; color: #333; }
+  h2 { margin-top: 0; }
+  .box { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 15px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
+  th { background: #f1f3f5; }
+  input, select { padding: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+  td input { width: 95%; }
+  button { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+  .btn-add { background: #28a745; color: #fff; }
+  .btn-draw { background: #007bff; color: #fff; }
+  .btn-del { background: #dc3545; color: #fff; padding: 3px 8px; }
+  .btn-sub { background: #6c757d; color: #fff; }
+  #msg { color: #d9534f; font-weight: bold; margin-bottom: 8px; }
+  #legend { font-size: 0.85em; color: #666; margin-bottom: 10px; line-height: 1.6; }
+  #canvas-wrap { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; font-weight: bold; padding: 4px 0; }
+  .learn p, .learn li { line-height: 1.7; font-size: 0.95em; }
+  .learn code, .calc code { background: #f1f3f5; padding: 1px 5px; border-radius: 3px; }
+  .learn table { width: auto; }
+  .learn th, .learn td { font-size: 0.92em; }
+  .calc table { width: auto; min-width: 520px; }
+  .calc th, .calc td { font-size: 0.9em; }
+  .calc td.c, .calc th.c { text-align: center; }
+  .calc .route { font-size: 0.9em; line-height: 1.9; margin: 4px 0; }
+  .calc .warn { color: #d9534f; font-weight: bold; }
+  .calc .ok { color: #28a745; font-weight: bold; }
+  .note { font-size: 0.85em; color: #666; }
+  .inline { display: inline-flex; gap: 8px; align-items: center; margin-left: 12px; }
+</style>
+</head>
+<body>
+<h2>PDPC図（過程決定計画図）作成ツール</h2>
+
+<div class="box">
+  <b>① 工程（正常ルート）</b>　<span class="note">上から順に並ぶ。最初が開始、最後が目標。</span>
+  <table id="stepTable" style="width:auto;min-width:560px">
+    <thead>
+      <tr><th style="width:70px">ID</th><th style="width:320px">工程名</th><th style="width:70px">操作</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <button class="btn-add" onclick="addStep()">＋ 工程を追加</button>
+
+  <div style="margin-top:14px"><b>② 懸念事項と対応策</b>　<span class="note">「もし〜なら」を工程ごとに書く。同じ工程に何行でも追加できます。</span></div>
+  <table id="riskTable">
+    <thead>
+      <tr>
+        <th style="width:8%">対象工程ID</th>
+        <th style="width:26%">懸念事項（もし〜なら）</th>
+        <th style="width:8%">発生可能性<br>1〜3</th>
+        <th style="width:8%">影響度<br>1〜3</th>
+        <th style="width:26%">対応策（空欄＝未対応）</th>
+        <th style="width:14%">戻り先<br>工程ID／×／空欄</th>
+        <th style="width:8%">操作</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="note" style="margin-bottom:8px">戻り先：対応後に戻る工程のID。空欄＝次の工程へ進む。×＝行き詰まり（目標を断念）。</div>
+  <button class="btn-add" onclick="addRisk()">＋ 懸念を追加</button>
+  <button class="btn-draw" onclick="drawPdpc()">▶ PDPC図を描画</button>
+  <span class="inline">例題
+    <select id="preset">
+      <option value="0">水稲の収穫〜出荷</option>
+      <option value="1">システム導入プロジェクト</option>
+    </select>
+    <button class="btn-sub" onclick="loadPreset(Number(document.getElementById('preset').value))">読み込み</button>
+  </span>
+</div>
+
+<div class="box">
+  <div id="msg"></div>
+  <div id="legend">
+    青い四角＝工程（緑枠＝開始、二重枠＝目標）／黄色の六角形＝懸念事項（右下の数字＝発生可能性×影響度）／緑の角丸＝対応策／赤の×＝行き詰まり／緑の折れ線矢印＝対応後の戻り先。赤い点線の枠＝対応策が未定の懸念。
+  </div>
+  <div id="canvas-wrap"><svg id="svg" width="800" height="300"></svg></div>
+</div>
+
+<div class="box calc" id="calc"></div>
+
+<div class="box learn">
+  <h3 style="margin-top:0">PDPCの基礎知識</h3>
+
+  <details open>
+    <summary>1. PDPCとは</summary>
+    <p>PDPC（Process Decision Program Chart：過程決定計画図法）は、日本で考案され、新QC七つ道具の1つに数えられる手法です。計画を実行する前に「<b>途中でうまくいかなくなる事態</b>」を想定し、その<b>対応策と戻り先</b>を図にしておくことで、目標への道筋を確保します。</p>
+    <p>事前に「もし〜なら」を考えておくと、トラブルのときに慌てず、狙い通りの結果に近づけます。</p>
+  </details>
+
+  <details>
+    <summary>2. PERT・GERTとの違い</summary>
+    <table>
+      <tr><th></th><th>PERT</th><th>GERT</th><th>PDPC</th></tr>
+      <tr><td>目的</td><td>最短工期と余裕の把握</td><td>確率・やり直しを含む所要時間の評価</td><td>失敗への備え（対応策の事前検討）</td></tr>
+      <tr><td>分岐</td><td>なし（全作業を実行）</td><td>確率で分岐</td><td>「もし〜なら」で分岐</td></tr>
+      <tr><td>やり直し</td><td>扱えない</td><td>ループで扱う</td><td>戻り先として扱う</td></tr>
+      <tr><td>数値</td><td>日数</td><td>確率・日数</td><td>基本は定性的（優先度の点数付けは補助）</td></tr>
+    </table>
+    <p>PDPCで洗い出した懸念に確率と所要時間を付ければ、GERTで「平均何日かかるか」を計算できます。</p>
+  </details>
+
+  <details>
+    <summary>3. 図の読み方</summary>
+    <ul>
+      <li><b>青い四角（工程）</b>：本来の進め方（正常ルート）。左の工程から右へ進みます。</li>
+      <li><b>黄色い六角形（懸念）</b>：「もし〜なら」という困りごと。工程の下に並びます。</li>
+      <li><b>緑の角丸（対応策）</b>：懸念が起きたときにとる手段。</li>
+      <li><b>緑の矢印</b>：対応後にどの工程へ戻るか。同じ工程に戻れば「やり直し」、先の工程なら「近道」です。</li>
+      <li><b>赤い×</b>：対応しても目標に届かない行き詰まり。この場合は追加の対応策か、目標の見直しが必要です。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>4. 作り方の手順</summary>
+    <ol>
+      <li><b>目標と開始を決める</b>：何を達成したいか、どこから始めるか。</li>
+      <li><b>正常ルートを書く</b>：うまくいく場合の工程を順に並べます。</li>
+      <li><b>工程ごとに懸念を洗い出す</b>：「天候が悪い」「人が足りない」「材料が届かない」など。メンバーで出し合うと漏れが減ります。</li>
+      <li><b>対応策を考える</b>：各懸念に、実際にとれる手段を1つ以上書きます。</li>
+      <li><b>戻り先を決める</b>：対応後に、やり直すのか、次へ進むのか。</li>
+      <li><b>行き詰まりを確認する</b>：対応策を考えても目標に届かない場合は、さらに別の手段を検討します。</li>
+      <li><b>優先順位をつけて準備する</b>：発生しやすく、影響が大きい懸念から、事前に手を打ちます。</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>5. 2つのタイプ</summary>
+    <ul>
+      <li><b>順方向型</b>：スタートから目標へ進む途中の障害を想定する。本ツールはこのタイプです。</li>
+      <li><b>逆方向型</b>：目標（理想の姿）から逆にたどって、必要な条件を洗い出す。見通しの立たない新規事業・研究などで使います。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>6. 優先度の点数のつけ方</summary>
+    <p>このツールでは、補助として懸念ごとに<b>発生可能性</b>と<b>影響度</b>を1〜3で入力し、<code>優先度 ＝ 発生可能性 × 影響度</code>（1〜9）を出します。</p>
+    <table>
+      <tr><th>点数</th><th>1</th><th>2</th><th>3</th></tr>
+      <tr><td>発生可能性</td><td>めったに起きない</td><td>ときどき起きる</td><td>よく起きる</td></tr>
+      <tr><td>影響度</td><td>軽微（すぐ回復）</td><td>遅れや費用増</td><td>目標に届かなくなる</td></tr>
+    </table>
+    <p>6点以上は<b>最優先で対応策を準備</b>、3〜4点は対応策を用意、2点以下は様子を見る、が目安です。</p>
+  </details>
+
+  <details>
+    <summary>7. よい懸念の書き方</summary>
+    <ul>
+      <li><b>具体的な「事象」で書く</b>：「リスクがある」ではなく「機械が故障して刈取りが止まる」。</li>
+      <li><b>原因ではなく結果の状態</b>：何が起きたら困るのかが分かるように書く。</li>
+      <li><b>対応策も実行できる形で</b>：「注意する」ではなく「予備機を借りる」。</li>
+      <li>対応策が「担当者の頑張り」だけになっていたら、仕組みで防げないか再検討します。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>8. 試してみよう</summary>
+    <ul>
+      <li>例題で、対応策を空欄にした懸念が、図と「計算の過程」でどう表示されるか見てください。</li>
+      <li>戻り先を×にすると、行き詰まりとして表示されることを確認してください。</li>
+      <li>戻り先を先の工程にすると、「やり直し」ではなく「近道」のルートになることを確認してください。</li>
+      <li>自分の仕事（作業計画・行事など）の工程と懸念を入れて、漏れがないか確かめてみてください。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const presets = [
+  { // 水稲の収穫〜出荷
+    steps: [['1', 'コンバイン等の準備'], ['2', '刈取り'], ['3', '乾燥'], ['4', '籾摺り・調製'], ['5', '出荷']],
+    risks: [
+      ['1', 'コンバインが故障する', 2, 3, '修理するか、近隣から借りる', '1'],
+      ['2', '長雨で刈取りが遅れる', 2, 2, '天気予報を見て、晴れ間に前倒しする', '2'],
+      ['2', '人手が足りない', 2, 2, '近隣農家に応援を頼む', '2'],
+      ['3', '乾燥機が満杯になる', 2, 2, '共同乾燥施設に委託する', '4'],
+      ['3', '過乾燥・水分ムラが出る', 1, 3, '', ''],
+      ['4', '異物混入・歩留まり低下', 1, 3, '選別を強化して再調製する', '4'],
+      ['5', '検査で規格外になる', 1, 3, '再調製して再検査を受ける', '4'],
+      ['5', '全量が規格外になる', 1, 3, '飼料用として処分する', '×']
+    ]
+  },
+  { // システム導入
+    steps: [['A', '要件定義'], ['B', '設計・開発'], ['C', 'テスト'], ['D', '本番移行'], ['E', '稼働開始']],
+    risks: [
+      ['A', '要望が固まらない', 3, 2, '試作画面で合意を取る', 'A'],
+      ['B', '担当者が離脱する', 1, 3, '引き継ぎ資料を整備し、代替要員を確保する', 'B'],
+      ['C', '重大な不具合が見つかる', 2, 3, '原因を修正し、再テストする', 'B'],
+      ['C', 'テスト環境が用意できない', 1, 2, '', ''],
+      ['D', '移行データに不整合がある', 2, 3, 'データを補正して移行をやり直す', 'D'],
+      ['D', '移行が失敗して復旧できない', 1, 3, '旧システムへ切り戻す', 'C'],
+      ['E', '稼働後に障害が多発する', 2, 3, '', '×']
+    ]
+  }
+];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function addStep(d = ['', '']) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="s-id" value="${esc(d[0])}" placeholder="1"></td>
+    <td><input class="s-name" value="${esc(d[1])}" placeholder="工程名"></td>
+    <td><button class="btn-del" onclick="this.closest('tr').remove()">削除</button></td>`;
+  document.querySelector('#stepTable tbody').appendChild(tr);
+}
+
+function addRisk(d = ['', '', 2, 2, '', '']) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="r-step" value="${esc(d[0])}" placeholder="1"></td>
+    <td><input class="r-text" value="${esc(d[1])}" placeholder="もし〜なら"></td>
+    <td><input class="r-l" type="number" min="1" max="3" value="${esc(d[2])}"></td>
+    <td><input class="r-i" type="number" min="1" max="3" value="${esc(d[3])}"></td>
+    <td><input class="r-act" value="${esc(d[4])}" placeholder="対応策"></td>
+    <td><input class="r-ret" value="${esc(d[5])}" placeholder="例: 2 / × / 空欄"></td>
+    <td><button class="btn-del" onclick="this.closest('tr').remove()">削除</button></td>`;
+  document.querySelector('#riskTable tbody').appendChild(tr);
+}
+
+function loadPreset(i) {
+  document.querySelector('#stepTable tbody').innerHTML = '';
+  document.querySelector('#riskTable tbody').innerHTML = '';
+  presets[i].steps.forEach(addStep);
+  presets[i].risks.forEach(addRisk);
+  drawPdpc();
+}
+
+function wrapText(s, n, maxLines) {
+  const out = [];
+  for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n));
+  if (out.length > maxLines) {
+    out.length = maxLines;
+    out[maxLines - 1] = out[maxLines - 1].slice(0, n - 1) + '…';
+  }
+  return out;
+}
+
+function textLines(x, y, lines, lh, attrs) {
+  const y0 = y - (lines.length - 1) * lh / 2;
+  return lines.map((ln, i) => `<text x="${x}" y="${y0 + i * lh + 4}" text-anchor="middle" ${attrs}>${esc(ln)}</text>`).join('');
+}
+
+const scoreColor = v => v >= 6 ? '#dc3545' : v >= 3 ? '#e67e22' : '#888';
+const clamp13 = v => Math.min(3, Math.max(1, Math.round(Number(v) || 2)));
+
+function drawPdpc() {
+  const msg = document.getElementById('msg');
+  const svg = document.getElementById('svg');
+  const calc = document.getElementById('calc');
+  const fail = m => { msg.textContent = 'エラー: ' + m; svg.innerHTML = ''; calc.innerHTML = ''; };
+  msg.textContent = '';
+
+  // ---- 入力 ----
+  const steps = [];
+  for (const r of document.querySelectorAll('#stepTable tbody tr')) {
+    const id = r.querySelector('.s-id').value.trim();
+    if (!id) continue;
+    if (steps.some(s => s.id === id)) return fail(`工程ID「${id}」が重複しています。`);
+    steps.push({ id, name: r.querySelector('.s-name').value.trim() || id });
+  }
+  if (steps.length < 2) { svg.innerHTML = ''; calc.innerHTML = ''; if (steps.length) msg.textContent = '工程を2つ以上入力してください。'; return; }
+  const idx = {};
+  steps.forEach((s, i) => idx[s.id] = i);
+
+  const risks = [];
+  for (const r of document.querySelectorAll('#riskTable tbody tr')) {
+    const sid = r.querySelector('.r-step').value.trim();
+    const text = r.querySelector('.r-text').value.trim();
+    if (!sid && !text) continue;
+    if (idx[sid] === undefined) return fail(`懸念「${text || '（無題）'}」の対象工程ID「${sid}」が工程にありません。`);
+    if (!text) return fail(`工程「${sid}」に、懸念事項が空の行があります。`);
+    const act = r.querySelector('.r-act').value.trim();
+    const retRaw = r.querySelector('.r-ret').value.trim();
+    let dead = false, target = null;
+    if (/^[×xX✕]$/.test(retRaw)) dead = true;
+    else if (retRaw) {
+      if (idx[retRaw] === undefined) return fail(`懸念「${text}」の戻り先「${retRaw}」が工程にありません。`);
+      target = idx[retRaw];
+    }
+    const L = clamp13(r.querySelector('.r-l').value), I = clamp13(r.querySelector('.r-i').value);
+    const si = idx[sid];
+    if (!dead && target === null) target = Math.min(si + 1, steps.length - 1);
+    risks.push({ si, text, L, I, score: L * I, act, dead, target, hasAct: !!act });
+  }
+  const risksOf = steps.map(() => []);
+  risks.forEach(r => risksOf[r.si].push(r));
+
+  // ---- レイアウト ----
+  const padX = 40, y0 = 50, stepW = 140, stepH = 56, riskW = 150, riskH = 62, rowGap = 18;
+  let x = padX;
+  steps.forEach((s, i) => {
+    s.xs = x;
+    s.cw = risksOf[i].length ? 410 : 190;
+    x += s.cw;
+  });
+  const svgW = x + padX;
+  const retCount = risks.filter(r => r.hasAct && !r.dead).length;
+  const laneBase = y0 + stepH + 10;
+  const rowsTop = laneBase + retCount * 7 + 24;
+  const maxRows = Math.max(0, ...risksOf.map(a => a.length));
+  const svgH = rowsTop + maxRows * (riskH + rowGap) + 30;
+  svg.setAttribute('width', svgW);
+  svg.setAttribute('height', svgH);
+
+  const halo = 'paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round"';
+  let html = `<defs>
+    <marker id="m-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="m-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#28a745"/></marker>
+  </defs>`;
+
+  // 正常ルートの矢印
+  for (let i = 0; i < steps.length - 1; i++) {
+    html += `<line x1="${steps[i].xs + stepW}" y1="${y0 + stepH / 2}" x2="${steps[i + 1].xs - 2}" y2="${y0 + stepH / 2}" stroke="#333" stroke-width="2.5" marker-end="url(#m-main)"/>`;
+  }
+
+  // 懸念・対応策
+  let lane = 0;
+  const arrCnt = {};
+  let overlay = '';
+  steps.forEach((s, i) => {
+    const list = risksOf[i];
+    if (!list.length) return;
+    const tx = s.xs + 14;
+    const lastMid = rowsTop + (list.length - 1) * (riskH + rowGap) + riskH / 2;
+    html += `<line x1="${tx}" y1="${y0 + stepH}" x2="${tx}" y2="${lastMid}" stroke="#d4a017" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+    list.forEach((r, k) => {
+      const ry = rowsTop + k * (riskH + rowGap), mid = ry + riskH / 2;
+      const rl = s.xs + 28, rr = rl + riskW;
+      const sc = scoreColor(r.score);
+      html += `<line x1="${tx}" y1="${mid}" x2="${rl}" y2="${mid}" stroke="#d4a017" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+      // 懸念（六角形）
+      const stroke = r.hasAct ? '#d4a017' : '#dc3545';
+      const dash = r.hasAct ? '' : 'stroke-dasharray="6,4"';
+      html += `<g transform="translate(${rl},${ry})">
+        <polygon points="0,${riskH / 2} 14,0 ${riskW - 14},0 ${riskW},${riskH / 2} ${riskW - 14},${riskH} 14,${riskH}" fill="#fff8dc" stroke="${stroke}" stroke-width="2" ${dash}/>
+        ${textLines(riskW / 2, 24, wrapText(r.text, 11, 2), 15, 'font-size="12" fill="#222"')}
+        <text x="${riskW / 2}" y="${riskH - 8}" font-size="10" font-weight="bold" text-anchor="middle" fill="${sc}">${r.L}×${r.I}＝${r.score}</text>
+      </g>`;
+      if (!r.hasAct) {
+        html += `<text x="${rr + 8}" y="${mid + 4}" font-size="11" fill="#dc3545" font-weight="bold">対応策なし</text>`;
+        return;
+      }
+      // 対応策（角丸）
+      const al = s.xs + 218, ar = al + riskW;
+      html += `<line x1="${rr}" y1="${mid}" x2="${al - 2}" y2="${mid}" stroke="#28a745" stroke-width="2" marker-end="url(#m-green)"/>
+        <g transform="translate(${al},${ry})">
+          <rect width="${riskW}" height="${riskH}" rx="12" fill="#eaf7ea" stroke="#28a745" stroke-width="2"/>
+          ${textLines(riskW / 2, riskH / 2, wrapText(r.act, 11, 3), 15, 'font-size="12" fill="#222"')}
+        </g>`;
+      if (r.dead) {
+        const cxx = ar + 30;
+        overlay += `<line x1="${ar}" y1="${mid}" x2="${cxx - 11}" y2="${mid}" stroke="#dc3545" stroke-width="2"/>
+          <circle cx="${cxx}" cy="${mid}" r="11" fill="#fff" stroke="#dc3545" stroke-width="2.5"/>
+          <path d="M${cxx - 5},${mid - 5} L${cxx + 5},${mid + 5} M${cxx + 5},${mid - 5} L${cxx - 5},${mid + 5}" stroke="#dc3545" stroke-width="2.5"/>
+          <text x="${cxx}" y="${mid + 26}" font-size="10" text-anchor="middle" fill="#dc3545" ${halo}>行き詰まり</text>`;
+      } else {
+        const t = r.target;
+        const n = arrCnt[t] = (arrCnt[t] || 0) + 1;
+        const ax = steps[t].xs + 24 + (n - 1) * 16;
+        const ly = laneBase + lane++ * 7;
+        const xr = s.xs + 383;
+        overlay += `<path d="M${ar},${mid} L${xr},${mid} L${xr},${ly} L${ax},${ly} L${ax},${y0 + stepH + 2}" fill="none" stroke="#28a745" stroke-width="2" stroke-linejoin="round" marker-end="url(#m-green)"/>`;
+      }
+    });
+  });
+  html += overlay;
+
+  // 工程
+  steps.forEach((s, i) => {
+    const first = i === 0, last = i === steps.length - 1;
+    const stroke = first ? '#28a745' : '#007bff';
+    const fill = first ? '#eefaf0' : '#f0f7ff';
+    html += `<g transform="translate(${s.xs},${y0})">
+      <rect width="${stepW}" height="${stepH}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      ${last ? `<rect x="4" y="4" width="${stepW - 8}" height="${stepH - 8}" rx="4" fill="none" stroke="${stroke}" stroke-width="1.5"/>` : ''}
+      ${textLines(stepW / 2, stepH / 2, wrapText(s.name, 10, 3), 15, 'font-size="13" font-weight="bold" fill="#111"')}
+      <circle cx="0" cy="0" r="11" fill="${stroke}"/>
+      <text x="0" y="4" font-size="11" font-weight="bold" text-anchor="middle" fill="#fff">${esc(wrapText(s.id, 2, 1)[0])}</text>
+      ${first ? `<text x="${stepW / 2}" y="-8" font-size="12" font-weight="bold" text-anchor="middle" fill="#28a745">開始</text>` : ''}
+      ${last ? `<text x="${stepW / 2}" y="-8" font-size="12" font-weight="bold" text-anchor="middle" fill="#007bff">目標</text>` : ''}
+    </g>`;
+  });
+  svg.innerHTML = html;
+
+  // ---- 分析（学習用） ----
+  const nameOf = i => steps[i].name;
+  const total = risks.length;
+  const withAct = risks.filter(r => r.hasAct).length;
+  const noAct = risks.filter(r => !r.hasAct);
+  const dead = risks.filter(r => r.hasAct && r.dead);
+  const noRiskSteps = steps.filter((s, i) => !risksOf[i].length).map(s => s.name);
+  let ch = '<h3 style="margin-top:0">計画の点検（入力データから自動で整理）</h3>';
+  ch += `<p>工程 ${steps.length}／懸念 ${total}（対応策あり ${withAct}・なし ${noAct.length}）／行き詰まりになる対応 ${dead.length}</p>`;
+
+  const warns = [];
+  const hi = noAct.filter(r => r.score >= 6);
+  if (hi.length) warns.push(`優先度が高い（6点以上）のに対応策がない懸念：${hi.map(r => `「${esc(r.text)}」`).join('、')}`);
+  if (noAct.length - hi.length > 0) warns.push(`対応策が未定の懸念：${noAct.filter(r => r.score < 6).map(r => `「${esc(r.text)}」`).join('、')}`);
+  if (dead.length) warns.push(`行き詰まり（×）になる懸念：${dead.map(r => `「${esc(r.text)}」`).join('、')}。追加の対応策か、目標の見直しを検討してください。`);
+  if (noRiskSteps.length) warns.push(`懸念を検討していない工程：${noRiskSteps.map(esc).join('、')}。本当にトラブルは起きないか確認しましょう。`);
+  ch += warns.length ? warns.map(w => `<p class="warn">⚠ ${w}</p>`).join('') : '<p class="ok">✔ 対応策の抜けや行き詰まりは見当たりません。</p>';
+
+  ch += '<b>懸念の優先度順</b>' +
+    '<table><tr><th class="c">優先度</th><th>工程</th><th>懸念事項</th><th>対応策</th><th>戻り先</th><th class="c">状態</th></tr>';
+  [...risks].sort((a, b) => b.score - a.score || a.si - b.si).forEach(r => {
+    const st = !r.hasAct ? '<span class="warn">要対応</span>' : r.dead ? '<span class="warn">行き詰まり</span>' : '<span class="ok">OK</span>';
+    const back = !r.hasAct ? '－' : r.dead ? '×' : (r.target === r.si ? `${esc(nameOf(r.target))}（やり直し）` : r.target < r.si ? `${esc(nameOf(r.target))}（戻る）` : `${esc(nameOf(r.target))}`);
+    ch += `<tr><td class="c" style="color:${scoreColor(r.score)};font-weight:bold">${r.score}<br><span style="font-size:0.8em;font-weight:normal">${r.L}×${r.I}</span></td>
+      <td>${esc(nameOf(r.si))}</td><td>${esc(r.text)}</td><td>${r.hasAct ? esc(r.act) : '－'}</td><td>${back}</td><td class="c">${st}</td></tr>`;
+  });
+  ch += '</table>';
+  ch += '<p class="note">優先度＝発生可能性×影響度。6点以上は最優先、3〜4点は準備、2点以下は様子見が目安です。</p>';
+
+  ch += '<b>ルート（道筋）の一覧</b>';
+  ch += `<div class="route"><b>通常：</b>${steps.map(s => esc(s.name)).join(' → ')}</div>`;
+  [...risks].sort((a, b) => a.si - b.si).forEach(r => {
+    const route = steps.slice(0, r.si + 1).map(s => esc(s.name));
+    route.push(`<span style="color:#b8860b">⚠${esc(r.text)}</span>`);
+    if (!r.hasAct) route.push('<span class="warn">対応策なし</span>');
+    else {
+      route.push(`<span style="color:#28a745">✔${esc(r.act)}</span>`);
+      if (r.dead) route.push('<span class="warn">× 行き詰まり</span>');
+      else {
+        for (let j = r.target; j < steps.length; j++) route.push(esc(nameOf(j)) + (j === r.target && r.target <= r.si ? '（やり直し）' : ''));
+      }
+    }
+    ch += `<div class="route">${route.join(' → ')}</div>`;
+  });
+  ch += '<p class="note">各懸念が起きたときに、どの道筋で目標に向かうかを示します。</p>';
+  calc.innerHTML = ch;
+}
+
+loadPreset(0);
+</script>
+</body>
+</html>
