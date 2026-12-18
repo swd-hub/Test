@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>プロジェクト管理手法 一覧</title>
+  <style>
+    :root {
+      --bg-start: #667eea;
+      --bg-end: #764ba2;
+      --card-bg: rgba(255, 255, 255, 0.14);
+      --card-border: rgba(255, 255, 255, 0.28);
+      --text: #ffffff;
+      --sub: rgba(255, 255, 255, 0.75);
+      --accent: #ffd27a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 20px;
+      font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255, 255, 255, 0.18), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(255, 210, 122, 0.22), transparent 45%),
+        linear-gradient(135deg, var(--bg-start), var(--bg-end));
+      background-attachment: fixed;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 560px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .divider {
+      width: 56px;
+      height: 3px;
+      margin: 18px auto 0;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent), #ff9a9e);
+    }
+
+    .menu {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .menu a {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 18px 22px;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      overflow: hidden;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+    }
+
+    .menu a::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.25), transparent 70%);
+      transform: translateX(-100%);
+      transition: transform 0.7s ease;
+    }
+
+    .menu a:hover::before {
+      transform: translateX(100%);
+    }
+
+    .menu a:hover {
+      transform: translateY(-4px);
+      background: rgba(255, 255, 255, 0.24);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .menu a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .num {
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: #3b3b6d;
+      background: linear-gradient(135deg, #ffffff, var(--accent));
+      border-radius: 14px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title {
+      display: block;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .desc {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--sub);
+    }
+
+    .arrow {
+      font-size: 20px;
+      opacity: 0.6;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    .menu a:hover .arrow {
+      transform: translateX(4px);
+      opacity: 1;
+    }
+
+    footer {
+      margin-top: 36px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--sub);
+      letter-spacing: 0.08em;
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 23px;
+      }
+      .menu a {
+        padding: 16px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="eyebrow">Project Management</span>
+      <h1>プロジェクト管理手法 一覧</h1>
+      <div class="divider"></div>
+    </header>
+
+    <ul class="menu">
+      <li>
+        <a href="HTML/gantt.htm">
+          <span class="num">01</span>
+          <span class="text">
+            <span class="title">ガントチャート</span>
+            <span class="desc">作業の期間と進捗を横棒で可視化</span>
+          </span>
+          <span class="arrow">→</span>
+        </a>
+      </li>
+      <li>
+        <a href="HTML/nousagyou.htm">
+          <span class="num">02</span>
+          <span class="text">
+            <span class="title">農作業体系表・作業図</span>
+            <span class="desc">ほ場ごとの作業時期を旬単位で可視化</span>
+          </span>
+          <span class="arrow">→</span>
+        </a>
+      </li>
+      <li>
+        <a href="HTML/pdpc.htm">
+          <span class="num">03</span>
+          <span class="text">
+            <span class="title">PDPC（過程決定計画図）</span>
+            <span class="desc">想定されるリスクと対応策を事前に整理</span>
+          </span>
+          <span class="arrow">→</span>
+        </a>
+      </li>
+      <li>
+        <a href="HTML/pert_aoa.htm">
+          <span class="num">04</span>
+          <span class="text">
+            <span class="title">PERT / AOA（アロー図）</span>
+            <span class="desc">作業の順序関係とクリティカルパスを表現</span>
+          </span>
+          <span class="arrow">→</span>
+        </a>
+      </li>
+      <li>
+        <a href="HTML/gert.htm">
+          <span class="num">05</span>
+          <span class="text">
+            <span class="title">GERT（一般化評価技法）</span>
+            <span class="desc">確率的な分岐やループを含む計画を評価</span>
+          </span>
+          <span class="arrow">→</span>
+        </a>
+      </li>
+    </ul>
+
+    <footer>SELECT A METHOD TO EXPLORE</footer>
+  </div>
+</body>
+</html>
