@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>農作業 作業図（品目・ほ場管理）</title>
+<style>
+  body { font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; margin: 20px; background: #f8f9fa; color: #333; }
+  h2 { margin-top: 0; }
+  h3 { margin: 0 0 10px; font-size: 1.05em; }
+  .box { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 15px; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: center; font-size: 0.9em; }
+  th { background: #f1f3f5; }
+  td.l, th.l { text-align: left; }
+  tr.sel td { background: #fff8dc; font-weight: bold; }
+  input, select { padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
+  button { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+  .btn-add { background: #28a745; color: #fff; }
+  .btn-sub { background: #6c757d; color: #fff; }
+  .btn-warn { background: #dc3545; color: #fff; }
+  .btn-del { background: #dc3545; color: #fff; padding: 3px 8px; }
+  .btn-save { background: #007bff; color: #fff; }
+  .btn-print { background: #343a40; color: #fff; padding: 8px 16px; font-size: 14px; }
+  .note { font-size: 0.85em; color: #666; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .edit td { text-align: left; }
+  .edit select { min-width: 58px; }
+  #chartWrap { overflow-x: auto; background: #fff; }
+  #chartWrap svg { display: block; }
+
+  /* 印刷用（A4横） */
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0 !important; background: #fff !important; }
+    .no-print, button, .edit-box { display: none !important; }
+    .box { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 0 8px !important; }
+    #chartWrap { overflow: visible !important; }
+    h2 { font-size: 16pt; margin: 0 0 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="no-print" style="text-align:right; margin-bottom:10px;">
+  <button class="btn-print" onclick="window.print()">🖨 印刷</button>
+</div>
+
+<h2>農作業 作業図（品目・ほ場管理）</h2>
+
+<!-- ① 品目の作業設定 -->
+<div class="box edit-box">
+  <h3>① 品目の作業設定（標準の作業スケジュール）</h3>
+
+  <table class="edit" id="cropListTable" style="margin-bottom:12px;">
+    <thead>
+      <tr><th class="l">登録済みの品目</th><th>基準（播種・定植）</th><th>作業数</th><th>操作</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="row">
+    <button class="btn-add" onclick="addCrop()">＋ 品目を追加</button>
+    <button class="btn-warn" onclick="delCrop()">選択中の品目を削除</button>
+  </div>
+
+  <div class="row" style="margin-top:12px;">
+    <label>選択中の品目名：<input id="cropName" size="24"></label>
+    <span class="note" id="cropAnchorNote"></span>
+  </div>
+  <table class="edit" id="cropEvTable">
+    <thead>
+      <tr><th>作業</th><th>開始（月・旬）</th><th>終了（月・旬）<br><span class="note">収穫のみ</span></th><th>操作</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div style="margin-top:8px;">
+    <button class="btn-add" onclick="addCropEvent()">＋ 作業を追加</button>
+  </div>
+</div>
+
+<!-- ② ほ場の設定 -->
+<div class="box edit-box">
+  <h3>② ほ場の設定（品目・播種／定植時期）</h3>
+  <table class="edit" id="fieldTable">
+    <thead>
+      <tr><th>ほ場名</th><th>品目</th><th>播種・定植時期</th><th>操作</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div style="margin-top:8px;">
+    <button class="btn-add" onclick="addField()">＋ ほ場を追加</button>
+  </div>
+</div>
+
+<!-- 書き出し・読み込み -->
+<div class="box edit-box">
+  <h3>データの書き出し・読み込み</h3>
+  <div class="row">
+    <button class="btn-save" onclick="exportData()">💾 データを書き出し（JSON）</button>
+    <label class="btn-sub" style="display:inline-block; padding:6px 12px; border-radius:4px; cursor:pointer; font-weight:bold;">
+      📂 データを読み込み（JSON）<input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    </label>
+  </div>
+  <p class="note">品目・作業・ほ場の設定をJSONファイルに保存し、あとで読み込めます。読み込むと現在の設定は置き換わります。</p>
+</div>
+
+<!-- ③ 作業図 -->
+<div class="box">
+  <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <h3 style="margin:0;">③ 作業図</h3>
+    <div>
+      <label style="margin-right:14px;"><input type="checkbox" id="connect" checked> 播種・定植から収穫まで一本線でつなぐ</label>
+      <button class="btn-save" onclick="saveSvg()">💾 SVGで保存</button>
+    </div>
+  </div>
+  <div id="chartWrap"></div>
+</div>
+
+<script>
+// ---- 作業の種類 ----
+const TYPES = {
+  seed:    { label: '播種',         sym: '○', range: false },
+  plant:   { label: '移植・定植',   sym: '◎', range: false },
+  seedling:{ label: '採苗',         sym: '△', range: false },
+  cover:   { label: 'ビニール被蓋', sym: '∩', range: false },
+  warmOn:  { label: '保温開始',     sym: '◇', range: false },
+  warmOff: { label: '保温完了',     sym: '◆', range: false },
+  harvest: { label: '収穫',         sym: '■', range: true }
+};
+const TYPE_KEYS = Object.keys(TYPES);
+const JUN = ['上', '中', '下'];
+const START_TYPES = ['seed', 'plant'];
+const MAX_IDX = 35;
+
+// ---- データ ----
+// 品目：標準の作業スケジュール（s,e は 0〜35 の旬の位置）
+// ほ場：品目と、基準（播種・定植）の時期（anchor）
+let uid = 100;
+let crops = [];
+let fields = [];
+let curCropId = null;
+
+// 月(1-12)と旬(0:上,1:中,2:下)から0〜35の位置に変換
+function idx(m, j) { return (m - 1) * 3 + j; }
+function label(i) { return `${Math.floor(i / 3) + 1}月${JUN[i % 3]}旬`; }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function getCrop(id) { return crops.find(c => c.id === id) || null; }
+
+// 品目の基準（最初の播種・定植）の位置
+function cropAnchor(c) {
+  if (!c) return null;
+  const a = c.events.find(ev => START_TYPES.includes(ev.type));
+  return a ? a.s : null;
+}
+
+// ほ場の作業を、基準のずれ分だけ移動して求める
+function fieldEvents(f) {
+  const c = getCrop(f.cropId);
+  if (!c) return { list: [], dropped: 0, crop: null };
+  const ca = cropAnchor(c);
+  const shift = (ca != null && f.anchor != null) ? f.anchor - ca : 0;
+  const list = [];
+  let dropped = 0;
+  c.events.forEach(ev => {
+    const T = TYPES[ev.type];
+    let s = ev.s + shift, e = ev.e + shift;
+    if (T.range) {
+      if (e < 0 || s > MAX_IDX) { dropped++; return; }
+      s = Math.max(0, s);
+      e = Math.min(MAX_IDX, e);
+    } else {
+      if (s < 0 || s > MAX_IDX) { dropped++; return; }
+      e = s;
+    }
+    list.push({ type: ev.type, s, e });
+  });
+  return { list, dropped, crop: c };
+}
+
+// ---- ① 品目の作業設定 ----
+function addCrop() {
+  const id = ++uid;
+  crops.push({ id, name: '新しい品目', events: [{ type: 'seed', s: idx(1, 0), e: idx(1, 0) }] });
+  curCropId = id;
+  renderAll();
+}
+
+function delCrop() {
+  const c = getCrop(curCropId);
+  if (!c) return;
+  crops = crops.filter(x => x.id !== curCropId);
+  fields.forEach(f => { if (f.cropId === curCropId) { f.cropId = null; f.anchor = null; } });
+  curCropId = crops.length ? crops[0].id : null;
+  renderAll();
+}
+
+function addCropEvent() {
+  const c = getCrop(curCropId);
+  if (!c) return;
+  c.events.push({ type: 'seed', s: idx(1, 0), e: idx(1, 0) });
+  renderAll();
+}
+
+// 登録済みの品目一覧
+function renderCropList() {
+  const tb = document.querySelector('#cropListTable tbody');
+  if (!crops.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="note">品目がありません。「品目を追加」で登録してください。</td></tr>';
+    return;
+  }
+  tb.innerHTML = crops.map(c => {
+    const a = cropAnchor(c);
+    return `<tr class="${c.id === curCropId ? 'sel' : ''}">
+      <td class="l">${esc(c.name)}</td>
+      <td>${a == null ? '－' : label(a)}</td>
+      <td>${c.events.length}</td>
+      <td><button class="btn-sub" data-csel="${c.id}">${c.id === curCropId ? '編集中' : '編集'}</button></td>
+    </tr>`;
+  }).join('');
+}
+
+document.querySelector('#cropListTable tbody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-csel]');
+  if (!btn) return;
+  curCropId = Number(btn.dataset.csel);
+  renderAll();
+});
+
+// 選択中の品目の作業表
+function renderCropEditor() {
+  const nameEl = document.getElementById('cropName');
+  const tb = document.querySelector('#cropEvTable tbody');
+  const c = getCrop(curCropId);
+  if (!c) {
+    nameEl.value = '';
+    nameEl.disabled = true;
+    tb.innerHTML = '<tr><td colspan="4" class="note">品目を選択してください。</td></tr>';
+    document.getElementById('cropAnchorNote').textContent = '';
+    return;
+  }
+  nameEl.disabled = false;
+  nameEl.value = c.name;
+  const a = cropAnchor(c);
+  document.getElementById('cropAnchorNote').textContent =
+    a == null ? '※ 播種・定植の作業がないため、ほ場ごとの時期調整はできません。'
+              : `※ 基準作業（播種・定植）：${label(a)}。ほ場の時期を変えると、この品目の作業すべてが同じ旬数ずれます。`;
+
+  const monOpts = sel => Array.from({ length: 12 }, (_, i) =>
+    `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>${i + 1}月</option>`).join('');
+  const junOpts = sel => JUN.map((j, i) =>
+    `<option value="${i}" ${i === sel ? 'selected' : ''}>${j}旬</option>`).join('');
+  const typeOpts = sel => TYPE_KEYS.map(k =>
+    `<option value="${k}" ${k === sel ? 'selected' : ''}>${TYPES[k].sym} ${TYPES[k].label}</option>`).join('');
+
+  tb.innerHTML = c.events.map((ev, i) => {
+    const T = TYPES[ev.type];
+    const sm = Math.floor(ev.s / 3) + 1, sj = ev.s % 3;
+    const em = Math.floor(ev.e / 3) + 1, ej = ev.e % 3;
+    return `<tr data-i="${i}">
+      <td><select class="c-type">${typeOpts(ev.type)}</select></td>
+      <td><select class="c-sm">${monOpts(sm)}</select> <select class="c-sj">${junOpts(sj)}</select></td>
+      <td>${T.range
+        ? `<select class="c-em">${monOpts(em)}</select> <select class="c-ej">${junOpts(ej)}</select>`
+        : '<span class="note">－</span>'}</td>
+      <td><button class="btn-del" data-cdel="${i}">削除</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" class="note">作業がありません。</td></tr>';
+}
+
+document.getElementById('cropName').addEventListener('change', e => {
+  const c = getCrop(curCropId);
+  if (!c) return;
+  c.name = e.target.value.trim() || '無名';
+  renderAll();
+});
+
+document.querySelector('#cropEvTable tbody').addEventListener('change', e => {
+  const tr = e.target.closest('tr');
+  const c = getCrop(curCropId);
+  if (!tr || !c) return;
+  const ev = c.events[Number(tr.dataset.i)];
+  ev.type = tr.querySelector('.c-type').value;
+  ev.s = idx(Number(tr.querySelector('.c-sm').value), Number(tr.querySelector('.c-sj').value));
+  if (TYPES[ev.type].range) {
+    const em = tr.querySelector('.c-em'), ej = tr.querySelector('.c-ej');
+    ev.e = em ? idx(Number(em.value), Number(ej.value)) : ev.s;
+  } else {
+    ev.e = ev.s;
+  }
+  if (ev.e < ev.s) ev.e = ev.s;
+  renderAll();
+});
+
+document.querySelector('#cropEvTable tbody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-cdel]');
+  const c = getCrop(curCropId);
+  if (!btn || !c) return;
+  c.events.splice(Number(btn.dataset.cdel), 1);
+  renderAll();
+});
+
+// ---- ② ほ場の設定 ----
+function addField() {
+  const c = getCrop(curCropId) || crops[0] || null;
+  const id = ++uid;
+  fields.push({
+    id,
+    name: 'ほ場' + (fields.length + 1),
+    cropId: c ? c.id : null,
+    anchor: c ? cropAnchor(c) : null
+  });
+  renderAll();
+}
+
+function renderFieldTable() {
+  const monOpts = sel => Array.from({ length: 12 }, (_, i) =>
+    `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>${i + 1}月</option>`).join('');
+  const junOpts = sel => JUN.map((j, i) =>
+    `<option value="${i}" ${i === sel ? 'selected' : ''}>${j}旬</option>`).join('');
+  const tb = document.querySelector('#fieldTable tbody');
+  if (!fields.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="note">ほ場を追加してください。</td></tr>';
+    return;
+  }
+  tb.innerHTML = fields.map(f => {
+    const c = getCrop(f.cropId);
+    const ca = cropAnchor(c);
+    const cropOpts = `<option value="">（未設定）</option>` + crops.map(x =>
+      `<option value="${x.id}" ${x.id === f.cropId ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+    let anchorUI;
+    if (c && ca != null) {
+      const a = f.anchor != null ? f.anchor : ca;
+      const sm = Math.floor(a / 3) + 1, sj = a % 3;
+      anchorUI = `<select class="f-am">${monOpts(sm)}</select> <select class="f-aj">${junOpts(sj)}</select>`;
+    } else {
+      anchorUI = `<span class="note">${c ? '基準作業なし' : '品目を選択'}</span>`;
+    }
+    return `<tr data-id="${f.id}">
+      <td><input class="f-name" value="${esc(f.name)}" size="12"></td>
+      <td><select class="f-crop">${cropOpts}</select></td>
+      <td>${anchorUI}</td>
+      <td><button class="btn-del" data-fdel="${f.id}">削除</button></td>
+    </tr>`;
+  }).join('');
+}
+
+document.querySelector('#fieldTable tbody').addEventListener('change', e => {
+  const tr = e.target.closest('tr');
+  if (!tr) return;
+  const f = fields.find(x => x.id === Number(tr.dataset.id));
+  if (!f) return;
+  if (e.target.classList.contains('f-name')) {
+    f.name = e.target.value.trim() || '無名';
+  } else if (e.target.classList.contains('f-crop')) {
+    f.cropId = e.target.value ? Number(e.target.value) : null;
+    f.anchor = cropAnchor(getCrop(f.cropId));
+  } else if (e.target.classList.contains('f-am') || e.target.classList.contains('f-aj')) {
+    const am = tr.querySelector('.f-am'), aj = tr.querySelector('.f-aj');
+    if (am && aj) f.anchor = idx(Number(am.value), Number(aj.value));
+  }
+  renderAll();
+});
+
+document.querySelector('#fieldTable tbody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-fdel]');
+  if (!btn) return;
+  fields = fields.filter(f => f.id !== Number(btn.dataset.fdel));
+  renderAll();
+});
+
+// ---- ③ 作業図（SVG） ----
+const LEGEND = [
+  { sym: '○', label: '播種' }, { sym: '◎', label: '移植・定植' }, { sym: '△', label: '採苗' },
+  { sym: '∩', label: 'ビニール被蓋' }, { sym: '◇', label: '保温開始' }, { sym: '◆', label: '保温完了' },
+  { sym: '■', label: '収穫' }
+];
+
+function renderChart() {
+  const FONT_PX = 13;                   // ほ場名・品目名のフォントサイズ
+  const charW = s => [...String(s)].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? FONT_PX * 0.6 : FONT_PX), 0);
+  const maxW = (names, min) => Math.max(min, Math.ceil(Math.max(0, ...names.map(charW))) + 16);
+  const FW = maxW(fields.map(f => f.name), 96);                          // ほ場名列
+  const CWd = maxW(fields.map(f => { const c = getCrop(f.cropId); return c ? c.name : '（未設定）'; }), 110); // 品目列
+  const CW = 26, MH = 22, JH = 18, RH = 30, PAD = 12, LEGH = 36;
+  const LW = FW + CWd;
+  const gx = PAD + LW, gy = PAD + LEGH;
+  const gridH = MH + JH + fields.length * RH;
+  const W = gx + 36 * CW + PAD;
+  const H = gy + gridH + PAD;
+  const FONT = '"Hiragino Sans","Yu Gothic","Meiryo",sans-serif';
+  const connect = document.getElementById('connect').checked;
+
+  let s = '';
+
+  // 凡例
+  LEGEND.forEach((it, i) => {
+    const x = PAD + i * 112;
+    s += `<text x="${x}" y="${PAD + 20}" font-size="15" fill="#222">${it.sym}</text>`;
+    s += `<text x="${x + 18}" y="${PAD + 20}" font-size="12" fill="#333">${esc(it.label)}</text>`;
+  });
+  const lgx = PAD + LEGEND.length * 112;
+  s += `<line x1="${lgx}" y1="${PAD + 13}" x2="${lgx + 22}" y2="${PAD + 13}" stroke="#333" stroke-width="1.6"/>`;
+  s += `<text x="${lgx + 28}" y="${PAD + 20}" font-size="12" fill="#333">栽培期間</text>`;
+
+  // 月・旬の見出し（左の2列は「ほ場名」「品目」）
+  s += `<rect x="${PAD}" y="${gy}" width="${FW}" height="${MH + JH}" fill="#e9ecef" stroke="#999"/>`;
+  s += `<text x="${PAD + FW / 2}" y="${gy + MH + JH / 2 + 4}" font-size="11" font-weight="bold" text-anchor="middle" fill="#333">ほ場名</text>`;
+  s += `<rect x="${PAD + FW}" y="${gy}" width="${CWd}" height="${MH + JH}" fill="#e9ecef" stroke="#999"/>`;
+  s += `<text x="${PAD + FW + CWd / 2}" y="${gy + MH + JH / 2 + 4}" font-size="11" font-weight="bold" text-anchor="middle" fill="#333">品目</text>`;
+  for (let m = 0; m < 12; m++) {
+    const x = gx + m * 3 * CW;
+    s += `<rect x="${x}" y="${gy}" width="${3 * CW}" height="${MH}" fill="#e9ecef" stroke="#999"/>`;
+    s += `<text x="${x + 1.5 * CW}" y="${gy + 15}" font-size="12" font-weight="bold" text-anchor="middle" fill="#333">${m + 1}月</text>`;
+  }
+  for (let k = 0; k < 36; k++) {
+    const x = gx + k * CW;
+    s += `<rect x="${x}" y="${gy + MH}" width="${CW}" height="${JH}" fill="#f5f6f8" stroke="#999"/>`;
+    s += `<text x="${x + CW / 2}" y="${gy + MH + 13}" font-size="10" text-anchor="middle" fill="#555">${JUN[k % 3]}</text>`;
+  }
+
+  // ほ場ごとの行（背景 → 線 → 記号の順に重ねる）
+  const rowTop = gy + MH + JH;
+  let rectS = '', lineS = '', textS = '';
+  fields.forEach((f, i) => {
+    const y = rowTop + i * RH;
+    const cy = y + RH / 2;
+    const { list, crop } = fieldEvents(f);
+
+    rectS += `<rect x="${PAD}" y="${y}" width="${FW}" height="${RH}" fill="#f1f3f5" stroke="#999"/>`;
+    rectS += `<rect x="${PAD + FW}" y="${y}" width="${CWd}" height="${RH}" fill="#fff" stroke="#999"/>`;
+    textS += `<text x="${PAD + 6}" y="${cy + 5}" font-size="${FONT_PX}" fill="#222">${esc(f.name)}</text>`;
+    textS += `<text x="${PAD + FW + 6}" y="${cy + 5}" font-size="${FONT_PX}" fill="${crop ? '#1f5fa8' : '#999'}">${esc(crop ? crop.name : '（未設定）')}</text>`;
+
+    // 各マスの記号
+    const symMap = [];
+    for (let k = 0; k < 36; k++) {
+      const syms = [];
+      let rng = false;
+      list.forEach(ev => {
+        const T = TYPES[ev.type];
+        if (T.range) {
+          if (k >= ev.s && k <= ev.e) { rng = true; syms.push(T.sym); }
+        } else if (k === ev.s) {
+          syms.push(T.sym);
+        }
+      });
+      const uniq = [...new Set(syms)];
+      symMap[k] = uniq;
+      const x = gx + k * CW;
+      rectS += `<rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="${rng ? '#eef5ff' : '#fff'}" stroke="#ccc"/>`;
+      if (uniq.length) {
+        textS += `<text x="${x + CW / 2}" y="${cy + 5}" font-size="14" text-anchor="middle" fill="#222" stroke="#fff" stroke-width="3" paint-order="stroke">${uniq.join('')}</text>`;
+      }
+    }
+
+    // 播種・定植 → 最初の収穫 を一本線でつなぐ（記号のあるマスは線を通さない）
+    if (connect) {
+      const starts = list.filter(ev => START_TYPES.includes(ev.type));
+      const harvests = list.filter(ev => ev.type === 'harvest');
+      if (starts.length && harvests.length) {
+        const first = starts.reduce((a, b) => (b.s < a.s ? b : a));
+        const after = harvests.filter(h => h.s > first.s);
+        if (after.length) {
+          const target = after.reduce((a, b) => (b.s < a.s ? b : a));
+          const x1 = gx + first.s * CW;
+          const x2 = gx + target.s * CW;
+          for (let k = first.s; k < target.s; k++) {
+            if (symMap[k].length) continue;
+            const a = Math.max(x1, gx + k * CW);
+            const b = Math.min(x2, gx + (k + 1) * CW);
+            if (b > a) lineS += `<line x1="${a}" y1="${cy}" x2="${b}" y2="${cy}" stroke="#333" stroke-width="1.6"/>`;
+          }
+        }
+      }
+    }
+  });
+  s += rectS + lineS + textS;
+
+  // 月の区切り線
+  for (let m = 0; m <= 12; m++) {
+    const x = gx + m * 3 * CW;
+    s += `<line x1="${x}" y1="${gy}" x2="${x}" y2="${gy + gridH}" stroke="#555" stroke-width="1.5"/>`;
+  }
+
+  return `<svg id="chartSvg" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}" font-size="12" style="background:#fff">${s}</svg>`;
+}
+
+// SVGファイルとして保存
+function saveSvg() {
+  const svg = document.getElementById('chartSvg');
+  if (!svg) return;
+  const data = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + data], { type: 'image/svg+xml;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nousagyou.svg';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function renderAll() {
+  renderCropList();
+  renderCropEditor();
+  renderFieldTable();
+  document.getElementById('chartWrap').innerHTML = renderChart();
+}
+
+document.getElementById('connect').addEventListener('change', () => {
+  document.getElementById('chartWrap').innerHTML = renderChart();
+});
+
+// ---- データの書き出し・読み込み ----
+const DATA_VERSION = 1;
+
+function exportData() {
+  const data = {
+    app: 'nousagyou',
+    version: DATA_VERSION,
+    exportedAt: new Date().toISOString(),
+    crops: crops.map(c => ({
+      id: c.id,
+      name: c.name,
+      events: c.events.map(ev => ({ type: ev.type, s: ev.s, e: ev.e }))
+    })),
+    fields: fields.map(f => ({ id: f.id, name: f.name, cropId: f.cropId, anchor: f.anchor }))
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nousagyou_data.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function validateData(d) {
+  if (!d || typeof d !== 'object') throw new Error('JSONの形式が正しくありません。');
+  if (!Array.isArray(d.crops) || !Array.isArray(d.fields)) throw new Error('crops または fields がありません。');
+  const isIdx = v => Number.isInteger(v) && v >= 0 && v <= MAX_IDX;
+
+  d.crops.forEach(c => {
+    if (!Number.isInteger(c.id) || typeof c.name !== 'string' || !Array.isArray(c.events)) {
+      throw new Error('品目のデータが不正です。');
+    }
+    c.events.forEach(ev => {
+      if (!TYPES[ev.type] || !isIdx(ev.s) || !isIdx(ev.e)) {
+        throw new Error(`作業のデータが不正です（品目：${c.name}）。`);
+      }
+    });
+  });
+
+  d.fields.forEach(f => {
+    if (!Number.isInteger(f.id) || typeof f.name !== 'string') throw new Error('ほ場のデータが不正です。');
+    if (f.cropId != null && !d.crops.some(c => c.id === f.cropId)) {
+      throw new Error(`ほ場「${f.name}」の品目が見つかりません。`);
+    }
+    if (f.anchor != null && !isIdx(f.anchor)) throw new Error(`ほ場「${f.name}」の時期が不正です。`);
+  });
+}
+
+function importData(text) {
+  let d;
+  try {
+    d = JSON.parse(text);
+  } catch (err) {
+    throw new Error('JSONとして読み込めませんでした。');
+  }
+  validateData(d);
+
+  crops = d.crops.map(c => ({
+    id: c.id,
+    name: c.name || '無名',
+    events: c.events.map(ev => ({
+      type: ev.type,
+      s: ev.s,
+      e: TYPES[ev.type].range ? Math.max(ev.s, ev.e) : ev.s
+    }))
+  }));
+  fields = d.fields.map(f => ({
+    id: f.id,
+    name: f.name || '無名',
+    cropId: f.cropId ?? null,
+    anchor: f.anchor ?? null
+  }));
+
+  // 読み込んだIDと重ならないよう採番を更新
+  uid = Math.max(10, ...crops.map(c => c.id), ...fields.map(f => f.id));
+  curCropId = crops.length ? crops[0].id : null;
+  renderAll();
+}
+
+document.getElementById('importFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!confirm('現在の品目・ほ場の設定を置き換えます。よろしいですか？')) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      importData(reader.result);
+      alert('読み込みました。');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+});
+
+// ---- 例題（キャベツのみ） ----
+function loadSample() {
+  crops = [
+    { id: 1, name: 'キャベツ', events: [
+      { type: 'seed',    s: idx(8, 1),  e: idx(8, 1) },
+      { type: 'harvest', s: idx(11, 0), e: idx(12, 1) }
+    ] }
+  ];
+  uid = 10;
+  fields = [
+    { id: 4, name: 'ほ場1', cropId: 1, anchor: idx(8, 1) },
+    { id: 5, name: 'ほ場2', cropId: 1, anchor: idx(8, 2) }
+  ];
+  curCropId = 1;
+  renderAll();
+}
+
+loadSample();
+
+// 図が A4 横の幅に収まるよう、印刷時だけ縮小する
+(function () {
+  const AVAILABLE_PX = 1040;
+  window.addEventListener('beforeprint', function () {
+    const svg = document.getElementById('chartSvg');
+    if (!svg) return;
+    const w = Number(svg.getAttribute('width'));
+    svg.style.zoom = w > AVAILABLE_PX ? (AVAILABLE_PX / w) : '';
+  });
+  window.addEventListener('afterprint', function () {
+    const svg = document.getElementById('chartSvg');
+    if (svg) svg.style.zoom = '';
+  });
+})();
+</script>
+</body>
+</html>

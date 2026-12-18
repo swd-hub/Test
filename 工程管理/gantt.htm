@@ -37,9 +37,28 @@
   .calc .ok { color: #28a745; font-weight: bold; }
   .note { font-size: 0.85em; color: #666; }
   .inline { display: inline-flex; gap: 8px; align-items: center; margin-left: 12px; }
+
+  /* ---- 印刷用（A4横） ---- */
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0 !important; background: #fff !important; }
+    .no-print, button, .learn { display: none !important; }
+    .box { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 0 8px !important; }
+    #canvas-wrap { overflow: visible !important; border: none !important; padding: 0 !important; }
+    h2 { font-size: 16pt; margin: 0 0 6px; }
+    h3 { font-size: 12pt; }
+    h3, summary { break-after: avoid; }
+    svg, table, tr { break-inside: avoid; }
+    input, select, textarea { border: none !important; background: transparent !important; }
+  }
 </style>
 </head>
 <body>
+<div class="no-print" style="text-align:right; margin-bottom:10px;">
+  <button onclick="window.print()" style="background:#343a40; color:#fff; padding:8px 16px; font-size:14px;">🖨 印刷</button>
+</div>
+
 <h2>ガントチャート 作成ツール</h2>
 
 <div class="box">
