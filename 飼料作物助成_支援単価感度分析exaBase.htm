@@ -24,6 +24,8 @@ input:focus,select:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px
 .fld .u{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--mu);pointer-events:none}
 .sec{margin:12px 0 6px;font-size:15px;font-weight:700;color:var(--mu);letter-spacing:.05em}
 .sec:first-of-type{margin-top:0}
+.btn{padding:6px 14px;font:inherit;border-radius:8px;cursor:pointer;color:var(--tx);background:var(--bg);border:1px solid var(--bd)}
+.btn:hover{border-color:var(--g)}
 .mbox{padding:12px;border:1px solid var(--bd);border-top:5px solid var(--g);border-radius:14px;background:var(--card)}
 .mbox.mm{border-top-color:var(--b)}
 .mbox h3{margin:0 0 8px;font-size:17px;color:var(--g)}
@@ -45,12 +47,14 @@ th{background:var(--th);color:var(--g)}
 .err{background:#fde4e1;color:#9b1c10;border:1px solid #e57368}
 .inf{background:#e3f0fd;color:#134a8e;border:1px solid #7aa9e0}
 @media(prefers-color-scheme:dark){.err{background:#4a1f1b;color:#ffb3aa}.inf{background:#1b3350;color:#a9cdf5}}
-.charts{display:grid;grid-template-columns:1fr;gap:14px}
 .ct{font-size:18px;font-weight:700;margin:0 0 2px}
 .lg{font-size:15px;margin:2px 0 6px}
 .lg i{display:inline-block;width:22px;height:0;margin:0 6px 0 12px;vertical-align:middle;border-top:3px solid}
 .lg i.d{border-top-style:dashed}
 .fx{font-size:15px;color:var(--mu);margin:0 0 2px}
+.xsel-row{display:flex;align-items:center;gap:10px;margin:10px 0 4px;flex-wrap:wrap}
+.xsel-row label{margin:0;font-size:16px;color:var(--tx);font-weight:700}
+.xsel-row select{width:auto;min-width:260px}
 svg{width:100%;height:auto;display:block}
 svg text{font-family:"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Meiryo","Noto Sans JP","Noto Sans CJK JP",sans-serif}
 @media(max-width:900px){.g3{grid-template-columns:1fr}.g2{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
@@ -120,12 +124,11 @@ th{background:#eef3e6!important;color:#2e7d4f!important}
 .err,.inf{padding:4px 7px;font-size:9pt;margin-top:4px;break-inside:avoid}
 .err{background:#fde4e1!important;color:#9b1c10!important;border:1px solid #e57368}
 .inf{background:#e3f0fd!important;color:#134a8e!important;border:1px solid #7aa9e0}
-.charts{grid-template-columns:1fr 1fr;gap:5px}
-.charts .card{margin:0!important;padding:4px 6px}
+#chart{margin-top:2px!important}
 .ct{font-size:9.5pt;margin:0}
 .lg{font-size:8pt;margin:0 0 2px}
 .fx{font-size:7.5pt;margin:0}
-.charts svg{height:46mm;width:100%}
+#chart svg{width:165mm;height:88mm;margin:0 auto}
 .pr-pair{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:start}
 .pr-pair .card{margin:0}
 .pr-pair table{font-size:7.5pt}
@@ -163,6 +166,12 @@ th{background:#eef3e6!important;color:#2e7d4f!important}
 
 <div class="card">
 <h2>入力</h2>
+<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+ <button id="btnSave" type="button" class="btn">💾 入力値を保存（JSON）</button>
+ <button id="btnLoad" type="button" class="btn">📂 入力値を読み込み</button>
+ <input id="fileLoad" type="file" accept="application/json,.json" hidden>
+</div>
+<div id="msg" class="noprint"></div>
 <div class="sec">① 対象区分</div>
 <div class="g3">
  <div><label>支援単価の作物区分</label><select id="crop"></select></div>
@@ -195,8 +204,19 @@ th{background:#eef3e6!important;color:#2e7d4f!important}
 
 <div class="card pb">
 <h2>グラフ（左軸：支援単価、右軸：支援総額）</h2>
-<div class="note">実線は計測方式、破線は簡易方式です。簡易方式はロール寸法と密度で決まるため、水分率・現物重量を変えても一定の値になります。丸印が現在の入力値です。現在の支援単価・支援総額は上のサマリーで確認できます。右軸は総作付面積に応じた支援総額（左軸と同じ位置に対応）です。紫の破線は損益分岐（簡易と計測の支援単価が入れ替わる横軸の値）で、数値は各グラフの見出し直下に表示しています。</div>
-<div class="charts" id="charts" style="margin-top:10px"></div>
+<div class="note">実線は計測方式、破線は簡易方式です。簡易方式はロール寸法と密度で決まるため、水分率・現物重量を変えても一定の値になります。丸印が現在の入力値です。現在の支援単価・支援総額は上のサマリーで確認できます。右軸は総作付面積に応じた支援総額（左軸と同じ位置に対応）です。紫の破線は損益分岐（簡易と計測の支援単価が入れ替わる横軸の値）で、数値はグラフの見出し直下に表示しています。横軸が総作付面積・総ロール個数の場合は、支援総額の目盛りが横軸によって変わるため右軸を表示しません。その場合は見出し直下の表で支援総額の推移を確認できます。</div>
+<div class="xsel-row noprint">
+ <label for="xsel">横軸の選択：</label>
+ <select id="xsel">
+  <option value="0">① 水分率</option>
+  <option value="1">② 1ロールあたり平均現物重量</option>
+  <option value="2">③ 基準単収</option>
+  <option value="3">④ ロール容積</option>
+  <option value="4">⑤ 総作付面積</option>
+  <option value="5">⑥ 総ロール個数</option>
+ </select>
+</div>
+<div id="chart" style="margin-top:10px"></div>
 </div>
 
 <div class="pr-pair pb">
@@ -275,6 +295,8 @@ const COMBO_MSG={
 const XRAW=[200,250,300,350,400,450,500,550,600];
 const XMC=[50,55,60,65,70];
 const MC_COLORS=['#8e44ad','#16a085','#7f8c1f','#2a6fdb','#e08a00'];
+// 総ロール個数の横軸の上限：現在値の何倍までか
+const ROLL_MAX_RATIO=1.5;
 
 const C_S='#2e8b57', C_M='#1e6fd9';
 const $=id=>document.getElementById(id);
@@ -320,9 +342,101 @@ function calc(){
  return {ok,crop,s,A,N,d,h,den,raw,w,r10,vol,yS,yM};
 }
 
-// 現在値の丸印（位置のみ使用）
-function curPair(x,pm,ps,a10){
- return [{x,y:pm,color:C_M},{x,y:ps,color:C_S}];
+// ===== 入力値の保存・読み込み（JSONファイル） =====
+const SELECT_IDS=['crop','dens'];
+const NUMBER_IDS=['std','area','rolls','dia','hgt','den','raw','mc'];
+const FILE_FORMAT='feed-subsidy-sensitivity-inputs';
+const pad2=n=>String(n).padStart(2,'0');
+
+function showMsg(html){ $('msg').innerHTML=html; }
+
+function saveInputs(){
+ const values={};
+ [...SELECT_IDS,...NUMBER_IDS].forEach(id=>{ values[id]=$(id).value; });
+ const data={format:FILE_FORMAT,version:1,savedAt:new Date().toISOString(),values};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const d=new Date();
+ const stamp=`${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+ const a=document.createElement('a');
+ a.href=url;
+ a.download=`支援単価入力_${stamp}.json`;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ showMsg(`<div class="inf">💾 入力値をファイルに保存しました（${a.download}）</div>`);
+}
+
+function loadInputs(file){
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const data=JSON.parse(reader.result);
+   if(!data||data.format!==FILE_FORMAT||!data.values) throw new Error('format');
+   const vals=data.values;
+   // 形式チェック（作物区分・乾物密度の種類・数値）
+   SELECT_IDS.forEach(id=>{
+    if(!(id in vals)) throw new Error('missing '+id);
+    const ok=[...$(id).options].some(o=>o.value===String(vals[id]));
+    if(!ok) throw new Error('invalid '+id);
+   });
+   NUMBER_IDS.forEach(id=>{
+    if(!(id in vals)) throw new Error('missing '+id);
+    if(!isFinite(parseFloat(vals[id]))) throw new Error('invalid '+id);
+   });
+   // 検証が通ったら反映
+   SELECT_IDS.forEach(id=>{ $(id).value=String(vals[id]); });
+   NUMBER_IDS.forEach(id=>{ $(id).value=String(vals[id]); });
+   showMsg(`<div class="inf">📂 入力値を読み込みました（${file.name}）</div>`);
+   render();
+  }catch(e){
+   showMsg(`<div class="err">⚠️ 読み込みに失敗しました。この画面で保存したJSONファイルを選んでください。</div>`);
+  }
+ };
+ reader.onerror=()=>showMsg(`<div class="err">⚠️ ファイルを読み込めませんでした。</div>`);
+ reader.readAsText(file);
+}
+
+// ===== 横軸（総作付面積・総ロール個数）の範囲を入力値から決める =====
+// 区分（支援単価）が変わる面積・ロール数を求め、それを含むきりのよい範囲にする
+// capHi：上限（これより大きくしない）
+function niceAxis(pts,isInt,capHi){
+ let lo=Math.min(...pts)*0.8, hi=Math.max(...pts)*1.2;
+ if(capHi!==undefined){
+  if(isInt) capHi=Math.floor(capHi);
+  hi=Math.min(hi,capHi);
+  if(hi<=lo) lo=Math.min(lo,hi*0.8);
+ }
+ if(hi-lo<1e-9) hi=lo+1;
+ const raw=(hi-lo)/8;                       // 目盛り8区間程度
+ const p=10**Math.floor(Math.log10(raw));
+ const m=raw/p;
+ let st=(m<=1?1:m<=2?2:m<=5?5:10)*p;
+ if(isInt) st=Math.max(1,Math.ceil(st));
+ let a=Math.floor(lo/st)*st;
+ if(a<=0) a=st;
+ let b=Math.ceil(hi/st)*st;
+ if(capHi!==undefined && b>capHi) b=capHi;  // 上限は打ち切り
+ const ticks=[];
+ for(let x=a;x<=b+st*1e-6;x+=st) ticks.push(Math.round(x*1e6)/1e6);
+ if(ticks[ticks.length-1]<b-1e-9) ticks.push(b);
+ return {a,b,ticks,dec:(!isInt&&st<1)?1:0};
+}
+
+function autoRange(v){
+ const T=[NEXT_RATIO[0],NEXT_RATIO[1],NEXT_RATIO[2]].map(r=>r*v.s);   // 区分の境目（kg/10a）
+ // 面積：乾物単収 = 係数 ÷ 面積（a）
+ const KM=v.raw*(1-v.w)*v.N*10, KS=v.den*v.vol*v.N*10;
+ // ロール数：乾物単収 = 係数 × ロール数 ÷ 面積（a）
+ const CM=v.raw*(1-v.w)*10, CS=v.den*v.vol*10;
+ const inRange=(arr,c)=>arr.filter(x=>isFinite(x)&&x>0&&x>=c/10&&x<=c*10);
+ const areaPts=inRange([...T.map(t=>KM/t),...T.map(t=>KS/t),v.A],v.A);
+ const rollPts=inRange([...T.map(t=>t*v.A/CM),...T.map(t=>t*v.A/CS),v.N],v.N);
+ return {
+  area:niceAxis(areaPts,false),
+  rolls:niceAxis(rollPts,true,v.N*ROLL_MAX_RATIO)   // 総ロール個数は現在値の1.5倍まで
+ };
 }
 
 // ===== 損益分岐（簡易と計測の支援単価が入れ替わる横軸の値）=====
@@ -354,12 +468,12 @@ function bpText(bp,sp){
  return bp.map(q=>`${sp.fmt(q.x)}（左：${LBL[q.from]}／右：${LBL[q.to]}）`).join('、');
 }
 
-function legend(){
- return `<div class="lg"><i style="border-color:${C_M}"></i>計測方式 <i class="d" style="border-color:${C_S}"></i>簡易方式 <i class="d" style="border-color:#7b3fa0"></i>損益分岐　<span class="note">（左軸：支援単価、右軸：支援総額）</span></div>`;
+function legend(showTotal=true){
+ return `<div class="lg"><i style="border-color:${C_M}"></i>計測方式 <i class="d" style="border-color:${C_S}"></i>簡易方式 <i class="d" style="border-color:#7b3fa0"></i>損益分岐　<span class="note">${showTotal?'（左軸：支援単価、右軸：支援総額）':'（左軸：支援単価）'}</span></div>`;
 }
 
 function plot(cfg){
- const {xmin,xmax,xt,xfmt,xlabel,ymax,P,a10,curves,cur,marks=[]}=cfg;
+ const {xmin,xmax,xt,xfmt,xlabel,ymax,P,a10,curves,cur,marks=[],showTotal=true}=cfg;
  const W=640,H=340,L=90,R=120,T=44,B=66;
  const X=x=>L+(Math.min(Math.max(x,xmin),xmax)-xmin)/(xmax-xmin)*(W-L-R);
  const Y=y=>H-B-(Math.min(y,ymax)/ymax)*(H-B-T);
@@ -368,17 +482,17 @@ function plot(cfg){
  // 固定値の基準線
  g+=`<line x1="${L}" x2="${W-R}" y1="${T-12}" y2="${T-12}" stroke="#8888" stroke-width="1.5" stroke-dasharray="5 4"/>`;
 
- // 目盛り線（左：支援単価 / 右：支援総額）
+ // 目盛り線（左：支援単価 / 右：支援総額：横軸が面積・ロール数のときは非表示）
  [0,...P].forEach(p=>{
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="#8884"/>`+
      `<text x="${L-8}" y="${Y(p)+5}" text-anchor="end" fill="${C_M}">${f(p)}</text>`+
-     `<text x="${W-R+8}" y="${Y(p)+5}" text-anchor="start" fill="#b06a00">${f(p*a10)}</text>`;
+     (showTotal?`<text x="${W-R+8}" y="${Y(p)+5}" text-anchor="start" fill="#b06a00">${f(p*a10)}</text>`:'');
  });
 
  // 軸線
  g+=`<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor"/>`+
     `<line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="currentColor"/>`+
-    `<line x1="${W-R}" y1="${T}" x2="${W-R}" y2="${H-B}" stroke="#b06a00" stroke-dasharray="3 3"/>`;
+    (showTotal?`<line x1="${W-R}" y1="${T}" x2="${W-R}" y2="${H-B}" stroke="#b06a00" stroke-dasharray="3 3"/>`:'');
 
  // 横軸目盛り
  xt.forEach(x=>{
@@ -406,70 +520,74 @@ function plot(cfg){
 
  // 縦軸ラベル
  g+=`<text transform="translate(20 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" fill="${C_M}">支援単価（円/10a）</text>`+
-    `<text transform="translate(${W-24} ${(T+H-B)/2}) rotate(90)" text-anchor="middle" fill="#b06a00">支援総額（円）</text>`;
+    (showTotal?`<text transform="translate(${W-24} ${(T+H-B)/2}) rotate(90)" text-anchor="middle" fill="#b06a00">支援総額（円）</text>`:'');
  return g+'</svg>';
 }
 
-function render(){
- checkCombo();
- renderCross();
- const v=calc();
- if(!v.ok){
-  $('sum').innerHTML='';
-  $('charts').innerHTML='<div class="err">⚠️ 総作付面積・基準単収などの入力値を確認してください。</div>';
-  $('expl').innerHTML='';
-  return;
- }
+// 最新の計算結果を保持（横軸を切り替えたときに再計算せず描画し直すため）
+let lastV=null;
+
+// 選択中の横軸のグラフだけを描画
+function renderChart(){
+ const v=lastV;
+ if(!v) return;
  const cr=v.crop;
  const P=PRICE[cr].p;
  const ymax=P[2]*1.15;
  const a10=v.A/10;
  const priceS=priceOf(cr,v.s,v.yS);
  const priceM=priceOf(cr,v.s,v.yM);
- const totS=priceS*a10, totM=priceM*a10;
+ const ar=autoRange(v);
 
- // サマリー
- const card=(cls,name,y,p,tot,pct)=>`<div class="box ${cls}"><b>${name}</b>
-  <table><tr><td>乾物単収</td><td>${f(y,1)} kg/10a</td></tr>
-  <tr><td>基準単収の割合</td><td>${f(pct,1)}%</td></tr>
-  <tr><td>区分</td><td>${TIER_SHORT[tierOf(y,v.s)]}</td></tr>
-  <tr><td>適用単価</td><td>${yen(p)}/10a</td></tr></table>
-  <div class="big">支援総額 ${yen(tot)}</div></div>`;
- $('sum').innerHTML=card('','簡易方式',v.yS,priceS,totS,v.yS/v.s*100)+
-                   card('m','計測方式',v.yM,priceM,totM,v.yM/v.s*100);
-
- // 4つのグラフの定義：横軸の範囲、計測・簡易の支援単価、損益分岐の表示形式
+ // 6種類の横軸の定義：横軸の範囲、計測・簡易の支援単価、損益分岐の表示形式
+ // showTotal：右軸（支援総額）を表示するか（総作付面積・ロール数は総額の目盛りが変わるため非表示）
+ // a10At：横軸の値に対応する総作付面積（10a単位）。支援総額＝単価×a10At
  const specs=[
   {title:'① 横軸：水分率', xs:[30,90], xt:[30,40,50,60,70,80,90], xfmt:x=>x+'%', fmt:x=>f(x,1)+'%', xlabel:'水分率（%）',
-   meas:x=>priceOf(cr,v.s,v.raw*(1-x/100)*v.r10), simp:()=>priceS, cur:v.w*100,
+   meas:x=>priceOf(cr,v.s,v.raw*(1-x/100)*v.r10), simp:()=>priceS, cur:v.w*100, showTotal:true,
    fixed:`現物重量${f(v.raw)}kg・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`},
   {title:'② 横軸：1ロールあたり平均現物重量', xs:[50,500], xt:[50,100,150,200,250,300,350,400,450,500], xfmt:x=>f(x), fmt:x=>f(x,1)+'kg', xlabel:'現物重量（kg/ロール）',
-   meas:x=>priceOf(cr,v.s,x*(1-v.w)*v.r10), simp:()=>priceS, cur:v.raw,
+   meas:x=>priceOf(cr,v.s,x*(1-v.w)*v.r10), simp:()=>priceS, cur:v.raw, showTotal:true,
    fixed:`水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`},
   {title:'③ 横軸：基準単収', xs:[300,1800], xt:[300,600,900,1200,1500,1800], xfmt:x=>f(x), fmt:x=>f(x)+'kg/10a', xlabel:'基準単収（kg/10a）',
-   meas:x=>priceOf(cr,x,v.yM), simp:x=>priceOf(cr,x,v.yS), cur:v.s,
+   meas:x=>priceOf(cr,x,v.yM), simp:x=>priceOf(cr,x,v.yS), cur:v.s, showTotal:true,
    fixed:`現物重量${f(v.raw)}kg/ロール・水分率${f(v.w*100)}%・ロール容積${f(v.vol,2)}m³`},
   {title:'④ 横軸：ロール容積', xs:[0.2,2.0], xt:[0.2,0.4,0.6,0.8,1.0,1.2,1.4,1.6,1.8,2.0], xfmt:x=>f(x,1), fmt:x=>fx(x)+'m³', xlabel:'ロール容積（m³）',
-   meas:()=>priceM, simp:x=>priceOf(cr,v.s,v.den*x*v.r10), cur:v.vol,
-   fixed:`現物重量${f(v.raw)}kg・水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a`}
+   meas:()=>priceM, simp:x=>priceOf(cr,v.s,v.den*x*v.r10), cur:v.vol, showTotal:true,
+   fixed:`現物重量${f(v.raw)}kg・水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a`},
+  {title:'⑤ 横軸：総作付面積', xs:[ar.area.a,ar.area.b], xt:ar.area.ticks, xfmt:x=>f(x,ar.area.dec)+'a', fmt:x=>f(x,1)+'a', xlabel:'総作付面積（a）',
+   meas:x=>priceOf(cr,v.s,v.raw*(1-v.w)*v.N/(x/10)), simp:x=>priceOf(cr,v.s,v.den*v.vol*v.N/(x/10)), cur:v.A, showTotal:false,
+   a10At:x=>x/10,
+   fixed:`総ロール個数${f(v.N)}個・現物重量${f(v.raw)}kg・水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`},
+  {title:'⑥ 横軸：総ロール個数', xs:[ar.rolls.a,ar.rolls.b], xt:ar.rolls.ticks, xfmt:x=>f(x), fmt:x=>f(x,1)+'個', xlabel:'総ロール個数（個）',
+   meas:x=>priceOf(cr,v.s,v.raw*(1-v.w)*x/(v.A/10)), simp:x=>priceOf(cr,v.s,v.den*v.vol*x/(v.A/10)), cur:v.N, showTotal:false,
+   fixed:`総作付面積${f(v.A,1)}a・現物重量${f(v.raw)}kg・水分率${f(v.w*100)}%・基準単収${f(v.s)}kg/10a・ロール容積${f(v.vol,2)}m³`}
  ];
+ // 面積を横軸にしない場合は現在の総作付面積を使う
+ specs.forEach(s=>{ if(!s.a10At) s.a10At=()=>a10; });
 
- const charts=specs.map(sp=>{
-  const [a,b]=sp.xs;
-  sp.gap=x=>sp.meas(x)-sp.simp(x);              // 計測−簡易（円/10a）
-  const bp=breakEvens(sp.gap,a,b);
-  const xs=sampleXs(a,b);
-  const svg=plot({xmin:a,xmax:b,xt:sp.xt,xfmt:sp.xfmt,xlabel:sp.xlabel,ymax,P,a10,
-   curves:[{pts:xs.map(x=>[x,sp.meas(x)]),color:C_M},
-           {pts:xs.map(x=>[x,sp.simp(x)]),color:C_S,dash:true}],
-   marks:bp.map(q=>({x:q.x,label:sp.fmt(q.x)})),
-   cur:curPair(sp.cur,priceM,priceS,a10)});
-  return {title:sp.title,fixed:sp.fixed,svg,bp,sp};
- });
+ const idx=Math.min(Math.max(parseInt($('xsel').value,10)||0,0),specs.length-1);
+ const sp=specs[idx];
+ const [a,b]=sp.xs;
+ sp.gap=x=>sp.meas(x)-sp.simp(x);              // 計測−簡易（円/10a）
+ sp.xs=sampleXs(a,b);
+ const bp=breakEvens(sp.gap,a,b);
+ const svg=plot({xmin:a,xmax:b,xt:sp.xt,xfmt:sp.xfmt,xlabel:sp.xlabel,ymax,P,a10,showTotal:sp.showTotal,
+  curves:[{pts:sp.xs.map(x=>[x,sp.meas(x)]),color:C_M},
+          {pts:sp.xs.map(x=>[x,sp.simp(x)]),color:C_S,dash:true}],
+  marks:bp.map(q=>({x:q.x,label:sp.fmt(q.x)})),
+  cur:[{x:sp.cur,y:priceM,color:C_M},{x:sp.cur,y:priceS,color:C_S}]});
 
- $('charts').innerHTML=charts.map(c=>`<div class="card" style="margin:0"><div class="ct">${c.title}</div>${legend()}<div class="fx">固定値：${c.fixed}</div><div class="fx" style="color:#7b3fa0;font-weight:700">損益分岐（横軸）：${bpText(c.bp,c.sp)}</div>${c.svg}</div>`).join('');
+ // 支援総額の推移（選択中の横軸の目盛りごと、計測・簡易）
+ const rows=sp.xt.map(x=>({x,m:sp.meas(x)*sp.a10At(x),s:sp.simp(x)*sp.a10At(x)}));
+ const totTbl=`<div class="fx" style="color:#7b3fa0;font-weight:700;margin-top:6px">支援総額の推移（現在の横軸で計算。他の入力は現在値）</div>`+
+  `<div style="overflow-x:auto"><table style="width:auto;font-size:14px;margin:2px 0 4px"><tr><th>横軸</th>${rows.map(r=>`<th>${sp.xfmt(r.x)}</th>`).join('')}</tr>`+
+  `<tr><td style="color:${C_M}">計測方式（円）</td>${rows.map(r=>`<td>${f(r.m)}</td>`).join('')}</tr>`+
+  `<tr><td style="color:${C_S}">簡易方式（円）</td>${rows.map(r=>`<td>${f(r.s)}</td>`).join('')}</tr></table></div>`;
 
- expl(v);
+ const totalNote=sp.showTotal?'':`<div class="note">※支援総額＝支援単価×総作付面積÷10のため、この横軸では総額の目盛りが横軸によって変わり、右軸を表示していません。横軸の範囲は、支援区分が変わる値を入力値から求めて自動設定しています。</div>`;
+
+ $('chart').innerHTML=`<div class="ct">${sp.title}</div>${legend(sp.showTotal)}<div class="fx">固定値：${sp.fixed}</div><div class="fx" style="color:#7b3fa0;font-weight:700">損益分岐（横軸）：${bpText(bp,sp)}</div>${totTbl}${totalNote}${svg}`;
 }
 
 // ===== 下部：選択中の作物区分・乾物密度に連動する方式判定・支援総額の表とグラフ =====
@@ -804,7 +922,7 @@ function expl(v){
      '<span class="bdg p1">元の式①</span>','','mstep')+
     '</div>';
 
-  const common=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから先は両方式で同じ流れです（絵は共通。式は同じで、値だけ方式ごとに違います）</b></div>`+
+const common=`<div class="note" style="grid-column:1/-1;margin-top:6px"><b>ここから先は両方式で同じ流れです（絵は共通。式は同じで、値だけ方式ごとに違います）</b></div>`+
     shared('乾物単収（10aあたり）','1ロールあたりの乾物重量に10aロール個数を掛け、基準単収と同じ単位（kg/10a）の乾物単収にします。',
      [['1ロールあたり乾物重量',n(dmS)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yS)+' kg/10a']],
      [['1ロールあたり乾物重量',n(dmM)+' kg'],['× 10aロール個数',n(v.r10)+' 個/10a'],['＝ 乾物単収',n(v.yM)+' kg/10a']],
@@ -847,11 +965,54 @@ function expl(v){
   $('expl').innerHTML=top+split+left+right+common;
 }
 
+// 入力値から全体を再計算して描画（上段の表・下段の表・グラフ・解説）
+function render(){
+ checkCombo();
+ renderCross();
+ const v=calc();
+ if(!v.ok){
+  lastV=null;
+  $('sum').innerHTML='';
+  $('chart').innerHTML='<div class="err">⚠️ 総作付面積・基準単収などの入力値を確認してください。</div>';
+  $('expl').innerHTML='';
+  return;
+ }
+ lastV=v;
+ const cr=v.crop;
+ const P=PRICE[cr].p;
+ const priceS=priceOf(cr,v.s,v.yS);
+ const priceM=priceOf(cr,v.s,v.yM);
+ const a10=v.A/10;
+ const totS=priceS*a10, totM=priceM*a10;
+
+ // サマリー
+ const card=(cls,name,y,p,tot,pct)=>`<div class="box ${cls}"><b>${name}</b>
+  <table><tr><td>乾物単収</td><td>${f(y,1)} kg/10a</td></tr>
+  <tr><td>基準単収の割合</td><td>${f(pct,1)}%</td></tr>
+  <tr><td>区分</td><td>${TIER_SHORT[tierOf(y,v.s)]}</td></tr>
+  <tr><td>適用単価</td><td>${yen(p)}/10a</td></tr></table>
+  <div class="big">支援総額 ${yen(tot)}</div></div>`;
+ $('sum').innerHTML=card('','簡易方式',v.yS,priceS,totS,v.yS/v.s*100)+
+                   card('m','計測方式',v.yM,priceM,totM,v.yM/v.s*100);
+
+ renderChart();
+ expl(v);
+}
+
 function setStd(){$('std').value=SHIMANE_STD_YIELD[$('crop').value]}
 function setDen(){$('den').value=DENSITY[$('dens').value].d}
 $('crop').addEventListener('change',()=>{setStd();render()});
 $('dens').addEventListener('change',()=>{setDen();render()});
-document.querySelectorAll('input').forEach(e=>e.addEventListener('input',render));
+$('xsel').addEventListener('change',renderChart);
+document.querySelectorAll('input[type=number]').forEach(e=>e.addEventListener('input',render));
+
+$('btnSave').addEventListener('click',saveInputs);
+$('btnLoad').addEventListener('click',()=>$('fileLoad').click());
+$('fileLoad').addEventListener('change',e=>{
+ const file=e.target.files[0];
+ if(file) loadInputs(file);
+ e.target.value='';   // 同じファイルを続けて読み込めるように
+});
 
 setStd();
 setDen();
